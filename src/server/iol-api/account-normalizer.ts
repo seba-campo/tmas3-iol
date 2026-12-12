@@ -1,4 +1,4 @@
-// src/server/mcp/account-normalizer.ts
+// src/server/iol-api/account-normalizer.ts
 
 import type {
   AccountCurrency,

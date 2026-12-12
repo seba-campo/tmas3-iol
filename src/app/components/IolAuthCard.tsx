@@ -113,10 +113,13 @@ export default function IolAuthCard({
             Garantías de autorización y privacidad
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed text-pretty">
-            <li>Solo consultamos datos de mercado y simulaciones.</li>
             <li>
-              Consultamos tu saldo y tenencias en modo lectura para mostrarte tu
-              resumen; nunca accedemos a tus movimientos.
+              El MCP solo consulta datos de mercado, simulaciones y ejecuciones
+              confirmadas (bloquea herramientas de datos personales).
+            </li>
+            <li>
+              Consultamos tu saldo y tenencias en modo lectura vía la API de IOL
+              sin acceder a tus movimientos.
             </li>
             <li>
               Nunca ejecutamos operaciones sin simulación previa y tu
@@ -204,10 +207,13 @@ export default function IolAuthCard({
           Garantías de autorización y privacidad
         </p>
         <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed text-pretty">
-          <li>Solo consultamos datos de mercado y simulaciones.</li>
           <li>
-            Consultamos tu saldo y tenencias en modo lectura para mostrarte tu
-            resumen; nunca accedemos a tus movimientos.
+            El MCP solo consulta datos de mercado, simulaciones y ejecuciones
+            confirmadas (bloquea herramientas de datos personales).
+          </li>
+          <li>
+            Consultamos tu saldo y tenencias en modo lectura vía la API de IOL
+            sin acceder a tus movimientos.
           </li>
           <li>
             Nunca ejecutamos operaciones sin simulación previa y tu confirmación

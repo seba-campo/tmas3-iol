@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAppBaseUrl, isSecureUrl } from "../auth/iol-oauth";
 import { writeSessionCookies } from "../auth/session";
-import { fetchAccountSummaryWithSession } from "../mcp/account";
 import {
-  getValidSessionFromRequest,
-  McpAuthRequiredError,
-} from "../mcp/client";
+  fetchAccountSummaryFromApi,
+  IolApiCredentialsMissingError,
+  IolApiError,
+} from "../iol-api/account";
+import { getValidSessionFromRequest } from "../mcp/client";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -13,7 +14,7 @@ const NO_STORE_HEADERS = {
 
 /**
  * GET /api/account/summary
- * Devuelve el resumen de saldos y tenencias del usuario autenticado desde el MCP de IOL.
+ * Devuelve el resumen de saldos y tenencias del usuario autenticado desde la API REST de IOL.
  */
 export async function handleAccountSummary(request: NextRequest) {
   const auth = await getValidSessionFromRequest(request);
@@ -27,15 +28,12 @@ export async function handleAccountSummary(request: NextRequest) {
     );
   }
 
-  let activeSession = auth.session;
-  let sessionRefreshed = auth.refreshed;
-
   const respond = (res: NextResponse): NextResponse => {
     res.headers.set("Cache-Control", "no-store");
-    if (sessionRefreshed) {
+    if (auth.refreshed) {
       writeSessionCookies(
         res,
-        activeSession,
+        auth.session,
         isSecureUrl(getAppBaseUrl(request)),
       );
     }
@@ -43,26 +41,29 @@ export async function handleAccountSummary(request: NextRequest) {
   };
 
   try {
-    const fetched = await fetchAccountSummaryWithSession(activeSession);
-    if (fetched.updatedSession) {
-      activeSession = fetched.updatedSession;
-      sessionRefreshed = true;
-    }
-    return respond(NextResponse.json(fetched.summary, { status: 200 }));
+    const summary = await fetchAccountSummaryFromApi(auth.session);
+    return respond(NextResponse.json(summary, { status: 200 }));
   } catch (err) {
-    if (err instanceof McpAuthRequiredError) {
-      return NextResponse.json(
-        { ok: false, error: err.message },
-        { status: 401, headers: NO_STORE_HEADERS },
+    if (err instanceof IolApiCredentialsMissingError) {
+      return respond(
+        NextResponse.json(
+          { ok: false, error: err.message },
+          { status: 503 },
+        ),
       );
     }
 
-    console.error("[account/summary] error consultando el MCP", err);
+    if (err instanceof IolApiError) {
+      console.error("[account/summary] error de la API REST de IOL:", err.status, err.message);
+    } else {
+      console.error("[account/summary] error consultando la API REST de IOL:", err);
+    }
+
     return respond(
       NextResponse.json(
         {
           ok: false,
-          error: "No se pudo consultar el resumen de tu cuenta en IOL.",
+          error: "No se pudo consultar el resumen de tu cuenta en la API de IOL.",
           ...(process.env.NODE_ENV !== "production"
             ? { detail: err instanceof Error ? err.message : String(err) }
             : {}),

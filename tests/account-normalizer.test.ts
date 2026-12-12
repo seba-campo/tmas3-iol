@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const {
   normalizeBalances,
   normalizePortfolio,
-} = require("../src/server/mcp/account-normalizer.ts") as typeof import("../src/server/mcp/account-normalizer");
+} = require("../src/server/iol-api/account-normalizer.ts") as typeof import("../src/server/iol-api/account-normalizer");
 
 test("normalizeBalances handles IOL REST /broker/accounts/AR/balances shape (with and without data wrapper)", () => {
   const payload = {
