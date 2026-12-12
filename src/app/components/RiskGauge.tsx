@@ -16,7 +16,7 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
     maxScore >= 10 ? Math.round(score).toString() : score.toFixed(1);
 
   return (
-    <div className="relative size-[88px] shrink-0">
+    <div className="group relative size-[88px] shrink-0">
       <svg
         viewBox="0 0 100 100"
         className="size-full -rotate-90"
@@ -53,6 +53,9 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
           {displayScore}
         </span>
         <span className="text-[10px] text-muted-foreground">/{maxScore}</span>
+      </div>
+      <div className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-3 py-1.5 text-xs text-background opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+        Puntaje del motor: rendimiento, liquidez y horizonte según tu perfil
       </div>
     </div>
   );
