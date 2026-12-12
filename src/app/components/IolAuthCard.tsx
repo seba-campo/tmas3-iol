@@ -1,24 +1,27 @@
 "use client";
 
+import { Button, buttonVariants } from "@/app/components/ui/button";
+import { cn } from "@/app/lib/utils";
 import type { AuthStatus } from "@/types/auth";
 import { useIolAuthCard, type FeedbackTone } from "./useIolAuthCard";
 
 interface IolAuthCardProps {
   initialStatus: AuthStatus;
+  status?: AuthStatus;
+  onStatusChange?: (status: AuthStatus) => void;
   authFeedback?: string;
 }
 
-const BANNER_PALETTES: Record<
-  FeedbackTone,
-  { bg: string; border: string; color: string }
-> = {
-  success: { bg: "#ecfdf5", border: "#6ee7b7", color: "#065f46" },
-  warn: { bg: "#fffbeb", border: "#fcd34d", color: "#92400e" },
-  error: { bg: "#fef2f2", border: "#fca5a5", color: "#991b1b" },
+const BANNER_STYLES: Record<FeedbackTone, string> = {
+  success: "border-accent/40 bg-accent/10 text-accent",
+  warn: "border-amber-400/40 bg-amber-500/10 text-amber-200",
+  error: "border-destructive/40 bg-destructive/10 text-destructive",
 };
 
 export default function IolAuthCard({
   initialStatus,
+  status: controlledStatus,
+  onStatusChange,
   authFeedback,
 }: IolAuthCardProps) {
   const {
@@ -29,87 +32,131 @@ export default function IolAuthCard({
     formattedExpiry,
     handleRefreshStatus,
     handleLogout,
-  } = useIolAuthCard({ initialStatus, authFeedback });
+  } = useIolAuthCard({
+    initialStatus,
+    status: controlledStatus,
+    onStatusChange,
+    authFeedback,
+  });
 
-  const bannerPalette = feedback ? BANNER_PALETTES[feedback.tone] : undefined;
+  if (status.authenticated) {
+    return (
+      <section
+        aria-label="Estado de conexión con IOL"
+        className="reveal-up flex flex-col gap-3 rounded-3xl border border-border bg-card px-5 py-4 sm:px-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-xs font-semibold text-accent">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-accent"
+              />
+              Conectado a IOL
+            </span>
+            {formattedExpiry && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                Token válido hasta: {formattedExpiry}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleRefreshStatus}
+              disabled={busy}
+            >
+              Verificar estado
+            </Button>
+            <a
+              href="/api/auth/iol/login"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              Reconectar
+            </a>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              disabled={busy}
+            >
+              {busy ? "Procesando..." : "Desconectar"}
+            </Button>
+          </div>
+        </div>
+
+        {feedback && (
+          <div
+            role="status"
+            className={cn(
+              "rounded-2xl border px-4 py-2.5 text-sm",
+              BANNER_STYLES[feedback.tone],
+            )}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+          >
+            {actionError}
+          </div>
+        )}
+
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none hover:text-foreground">
+            Garantías de autorización y privacidad
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+            <li>Solo consultamos datos de mercado y simulaciones.</li>
+            <li>Nunca accedemos a tu saldo, portafolio ni movimientos.</li>
+            <li>
+              Nunca ejecutamos operaciones sin simulación previa y tu
+              confirmación explícita.
+            </li>
+          </ul>
+        </details>
+      </section>
+    );
+  }
 
   return (
     <section
-      style={{
-        border: "1px solid #e5e7eb",
-        borderRadius: "12px",
-        padding: "1.25rem 1.5rem",
-        backgroundColor: "#ffffff",
-        maxWidth: "680px",
-        marginTop: "1.5rem",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-      }}
+      aria-labelledby="iol-auth-title"
+      className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-8"
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "1rem",
-          flexWrap: "wrap",
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 600 }}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="iol-auth-title" className="text-lg font-semibold">
             Conexión con InvertirOnline (IOL)
           </h2>
-          <p
-            style={{
-              margin: "0.25rem 0 0",
-              fontSize: "0.875rem",
-              color: "#4b5563",
-            }}
-          >
-            OAuth 2.1 + PKCE gestionado exclusivamente desde el servidor.
+          <p className="text-sm text-muted-foreground">
+            Conectá tu cuenta vía OAuth 2.1 + PKCE para consultar tasas reales
+            del mercado.
           </p>
         </div>
 
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "0.4rem",
-            padding: "0.25rem 0.75rem",
-            borderRadius: "9999px",
-            fontSize: "0.8125rem",
-            fontWeight: 600,
-            backgroundColor: status.authenticated ? "#dcfce7" : "#f3f4f6",
-            color: status.authenticated ? "#166534" : "#374151",
-            border: status.authenticated
-              ? "1px solid #86efac"
-              : "1px solid #d1d5db",
-          }}
-        >
+        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
           <span
             aria-hidden="true"
-            style={{
-              width: "8px",
-              height: "8px",
-              borderRadius: "9999px",
-              backgroundColor: status.authenticated ? "#16a34a" : "#9ca3af",
-            }}
+            className="size-2 rounded-full bg-muted-foreground"
           />
-          {status.authenticated ? "Conectado a IOL" : "Sin conexión a IOL"}
+          Sin conexión a IOL
         </span>
       </div>
 
-      {feedback && bannerPalette && (
+      {feedback && (
         <div
           role="status"
-          style={{
-            marginTop: "1rem",
-            padding: "0.75rem 1rem",
-            borderRadius: "8px",
-            fontSize: "0.875rem",
-            backgroundColor: bannerPalette.bg,
-            border: `1px solid ${bannerPalette.border}`,
-            color: bannerPalette.color,
-          }}
+          className={cn(
+            "rounded-2xl border px-4 py-3 text-sm",
+            BANNER_STYLES[feedback.tone],
+          )}
         >
           {feedback.text}
         </div>
@@ -118,123 +165,42 @@ export default function IolAuthCard({
       {!status.configured && (
         <div
           role="alert"
-          style={{
-            marginTop: "1rem",
-            padding: "0.75rem 1rem",
-            borderRadius: "8px",
-            fontSize: "0.875rem",
-            backgroundColor: "#fffbeb",
-            border: "1px solid #fcd34d",
-            color: "#92400e",
-          }}
+          className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
         >
-          Configurá <code>SESSION_SECRET</code> en tu archivo <code>.env</code>{" "}
-          (mínimo 16 caracteres) para habilitar la conexión con IOL.
+          Configurá <code className="font-mono">SESSION_SECRET</code> en tu
+          archivo <code className="font-mono">.env</code> (mínimo 16
+          caracteres) para habilitar la conexión con IOL.
         </div>
       )}
 
       {actionError && (
         <div
           role="alert"
-          style={{
-            marginTop: "0.75rem",
-            padding: "0.65rem 0.9rem",
-            borderRadius: "8px",
-            fontSize: "0.875rem",
-            backgroundColor: "#fef2f2",
-            border: "1px solid #fca5a5",
-            color: "#991b1b",
-          }}
+          className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {actionError}
         </div>
       )}
 
-      <div
-        style={{
-          marginTop: "1.25rem",
-          display: "flex",
-          alignItems: "center",
-          gap: "0.75rem",
-          flexWrap: "wrap",
-        }}
-      >
-        {!status.authenticated ? (
-          <a
-            href="/api/auth/iol/login"
-            aria-disabled={!status.configured}
-            style={{
-              display: "inline-block",
-              padding: "0.625rem 1.125rem",
-              borderRadius: "8px",
-              fontSize: "0.9375rem",
-              fontWeight: 600,
-              textDecoration: "none",
-              backgroundColor: status.configured ? "#111827" : "#9ca3af",
-              color: "#ffffff",
-              pointerEvents: status.configured ? "auto" : "none",
-            }}
-          >
-            Conectar con IOL
-          </a>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={busy}
-              style={{
-                padding: "0.55rem 1rem",
-                borderRadius: "8px",
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                border: "1px solid #d1d5db",
-                backgroundColor: "#ffffff",
-                color: "#111827",
-                cursor: busy ? "not-allowed" : "pointer",
-              }}
-            >
-              {busy ? "Procesando..." : "Desconectar"}
-            </button>
-            <button
-              type="button"
-              onClick={handleRefreshStatus}
-              disabled={busy}
-              style={{
-                padding: "0.55rem 1rem",
-                borderRadius: "8px",
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                border: "1px solid #e5e7eb",
-                backgroundColor: "#f9fafb",
-                color: "#374151",
-                cursor: busy ? "not-allowed" : "pointer",
-              }}
-            >
-              Verificar estado
-            </button>
-            {formattedExpiry && (
-              <span style={{ fontSize: "0.8125rem", color: "#4b5563" }}>
-                Token válido hasta: {formattedExpiry}
-              </span>
-            )}
-          </>
-        )}
+      <div>
+        <a
+          href="/api/auth/iol/login"
+          aria-disabled={!status.configured}
+          className={cn(
+            buttonVariants({ variant: "default", size: "lg" }),
+            "w-full sm:w-auto",
+            !status.configured && "pointer-events-none opacity-50",
+          )}
+        >
+          Conectar con IOL
+        </a>
       </div>
 
-      <div
-        style={{
-          marginTop: "1.25rem",
-          paddingTop: "1rem",
-          borderTop: "1px solid #f3f4f6",
-          fontSize: "0.8125rem",
-          color: "#4b5563",
-        }}
-      >
-        <strong style={{ color: "#111827" }}>
+      <div className="border-t border-border pt-4 text-xs text-muted-foreground">
+        <p className="font-semibold text-foreground">
           Garantías de autorización y privacidad:
-        </strong>
-        <ul style={{ margin: "0.45rem 0 0", paddingLeft: "1.2rem" }}>
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
           <li>Solo consultamos datos de mercado y simulaciones.</li>
           <li>Nunca accedemos a tu saldo, portafolio ni movimientos.</li>
           <li>

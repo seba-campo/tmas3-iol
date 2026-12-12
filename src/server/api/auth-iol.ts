@@ -34,9 +34,11 @@ function statesMatch(received: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-function redirectToHome(appBaseUrl: string, authFlag: string): NextResponse {
+function redirectToHome(appBaseUrl: string, authFlag?: string): NextResponse {
   const target = new URL("/", `${appBaseUrl}/`);
-  target.searchParams.set("auth", authFlag);
+  if (authFlag) {
+    target.searchParams.set("auth", authFlag);
+  }
   return NextResponse.redirect(target.toString(), { status: 302 });
 }
 
@@ -133,7 +135,7 @@ export async function handleIolCallback(
       createdAt: Date.now(),
     };
 
-    const res = redirectToHome(appBaseUrl, "connected");
+    const res = redirectToHome(appBaseUrl);
     res.headers.set("Cache-Control", "no-store");
     writeSessionCookies(res, session, secure);
     clearOAuthTxCookie(res, secure);

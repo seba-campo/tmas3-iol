@@ -3,7 +3,7 @@ import { getAppBaseUrl, isSecureUrl } from "../auth/iol-oauth";
 import { writeSessionCookies } from "../auth/session";
 import { evaluate, filterInstruments } from "../engine";
 import { getValidSessionFromRequest, McpAuthRequiredError } from "../mcp/client";
-import { fetchAllInstruments } from "../mcp/fetchers";
+import { fetchAllInstrumentsWithSession } from "../mcp/fetchers";
 import type { EngineInput, RiskProfile } from "../../types/engine";
 
 const PROFILES: readonly RiskProfile[] = ["conservative", "moderate", "aggressive"];
@@ -25,11 +25,14 @@ export async function handleEvaluate(request: NextRequest) {
       { status: 401 },
     );
   }
-  const { session } = auth;
+  let activeSession = auth.session;
+  let sessionRefreshed = auth.refreshed;
 
   // Si el token se renovó, hay que guardar la sesión nueva en las cookies de la respuesta.
   const respond = (res: NextResponse): NextResponse => {
-    if (auth.refreshed) writeSessionCookies(res, session, isSecureUrl(getAppBaseUrl(request)));
+    if (sessionRefreshed) {
+      writeSessionCookies(res, activeSession, isSecureUrl(getAppBaseUrl(request)));
+    }
     return res;
   };
   const fail = (message: string) => respond(bad(message));
@@ -55,13 +58,29 @@ export async function handleEvaluate(request: NextRequest) {
 
   let instruments;
   try {
-    instruments = await fetchAllInstruments(session, currency);
+    const fetched = await fetchAllInstrumentsWithSession(activeSession, currency);
+    instruments = fetched.instruments;
+    if (fetched.updatedSession) {
+      activeSession = fetched.updatedSession;
+      sessionRefreshed = true;
+    }
   } catch (err) {
     if (err instanceof McpAuthRequiredError) {
       return NextResponse.json({ ok: false, error: err.message }, { status: 401 });
     }
     console.error("[evaluate] error consultando el MCP", err);
-    return respond(NextResponse.json({ ok: false, error: "No se pudo consultar el MCP de IOL" }, { status: 502 }));
+    return respond(
+      NextResponse.json(
+        {
+          ok: false,
+          error: "No se pudo consultar el MCP de IOL",
+          ...(process.env.NODE_ENV !== "production"
+            ? { detail: err instanceof Error ? err.message : String(err) }
+            : {}),
+        },
+        { status: 502 },
+      ),
+    );
   }
 
   const input: EngineInput = {
