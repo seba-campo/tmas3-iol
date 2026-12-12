@@ -56,7 +56,7 @@ export function RecommendedInstrumentCard({
   return (
     <article
       aria-labelledby="recommended-instrument-title"
-      className="reveal-up flex flex-col gap-5 rounded-xl border border-border bg-card p-5"
+      className="reveal-up flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm dark:border-white/[0.06]"
       style={cssVars({ "--delay": "80ms" })}
     >
       <div className="flex items-center gap-4">
@@ -66,11 +66,11 @@ export function RecommendedInstrumentCard({
             <span
               className={
                 isRecommended
-                  ? "rounded-md bg-success px-2 py-0.5 text-[11px] font-semibold text-white"
-                  : "rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground"
+                  ? "rounded-full bg-success/90 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm"
+                  : "rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground"
               }
             >
-              {isRecommended ? "Recomendado" : "Alternativa"}
+              {isRecommended ? "Mayor puntaje" : "Otra opción"}
             </span>
             <span className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
               {PROFILE_LABELS[profile]}
@@ -89,7 +89,7 @@ export function RecommendedInstrumentCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3.5 text-sm">
+      <div className="grid grid-cols-2 gap-3 rounded-xl bg-muted/40 p-4 dark:bg-white/[0.03] text-sm">
         <MetricCell
           label={tirLabel}
           value={formatPercent(instrument.tir * 100)}

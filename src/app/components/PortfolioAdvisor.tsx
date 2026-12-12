@@ -529,7 +529,7 @@ export function PortfolioAdvisor({
           {step === "setup" && (
             <section
               aria-labelledby="setup-title"
-              className="reveal-up mx-auto flex w-full flex-col gap-6 rounded-xl border border-border bg-card p-5"
+              className="reveal-up mx-auto flex w-full flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm dark:border-white/[0.06] dark:shadow-[0_0_30px_rgba(0,188,212,0.04)]"
             >
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <button

@@ -2,13 +2,13 @@ import { ThemeToggle } from "@/app/components/ThemeToggle";
 
 export function AdvisorHeader() {
   return (
-    <header className="reveal-up flex items-start justify-between gap-4 border-b border-border pb-5">
+    <header className="reveal-up flex items-start justify-between gap-4 pb-2">
       <div className="flex flex-col gap-1.5">
-        <p className="text-xs font-medium tracking-wide text-primary uppercase">
-          Asesor de inversiones
+        <p className="text-xs font-semibold tracking-widest text-[#00727D] uppercase dark:text-primary/80">
+          Simulador de inversiones
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Perfil y cartera sugerida
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Compará instrumentos según tu perfil
         </h1>
         <p className="text-sm text-muted-foreground">
           Elegí tu perfil, el monto y el plazo. Evaluamos instrumentos reales de

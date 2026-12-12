@@ -10,7 +10,7 @@
   --popover: #FFFFFF;
   --popover-foreground: #111827;
   --primary: #00BCD4;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #0A0E1A;
   --secondary: #E8EAEE;
   --secondary-foreground: #4B5563;
   --muted: #EEF0F4;
@@ -39,7 +39,7 @@
   --popover: #111827;
   --popover-foreground: #E5E7EB;
   --primary: #00BCD4;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #0A0E1A;
   --secondary: #1F2937;
   --secondary-foreground: #9CA3AF;
   --muted: #1A1F2E;
@@ -56,6 +56,7 @@
   --chart-3: #0097A7;
   --chart-4: #00897B;
   --chart-5: #4DD0E1;
+  --background-gradient: linear-gradient(180deg, #0A0E1A 0%, #0F1629 100%);
 }
 
 @theme inline {
@@ -101,6 +102,12 @@
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background: var(--background-gradient, var(--background));
+    background-attachment: fixed;
+    min-height: 100dvh;
   }
 
   ::selection {

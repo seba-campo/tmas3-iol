@@ -47,7 +47,7 @@ export function CandidateBreakdown({
   return (
     <section
       aria-labelledby="candidates-title"
-      className="reveal-up flex flex-col gap-5 rounded-xl border border-border bg-card p-5"
+      className="reveal-up flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm dark:border-white/[0.06]"
       style={cssVars({ "--delay": "160ms" })}
     >
       <header className="flex items-start justify-between gap-3">
@@ -91,7 +91,7 @@ export function CandidateBreakdown({
                 aria-pressed={isSelected}
                 onClick={() => onSelectTicker(item.instrument.ticker)}
                 className={cn(
-                  "flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "flex w-full cursor-pointer flex-col gap-2 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   isSelected
                     ? "border-primary/40 bg-primary/5"
                     : "border-border bg-transparent hover:border-primary/20",
@@ -115,7 +115,7 @@ export function CandidateBreakdown({
                               : "rounded-md bg-secondary px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
                           }
                         >
-                          {isRecommended ? "Recomendado" : "Alternativa"}
+                          {isRecommended ? "Mayor puntaje" : "Otra opción"}
                         </span>
                       </div>
                       <p className="truncate text-[11px] text-muted-foreground">

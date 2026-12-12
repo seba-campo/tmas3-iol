@@ -16,7 +16,7 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
     maxScore >= 10 ? Math.round(score).toString() : score.toFixed(1);
 
   return (
-    <div className="relative size-20 shrink-0">
+    <div className="relative size-[88px] shrink-0">
       <svg
         viewBox="0 0 100 100"
         className="size-full -rotate-90"
@@ -36,7 +36,7 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
           cy="50"
           r={RING_RADIUS}
           fill="none"
-          strokeWidth="3"
+          strokeWidth="4"
           strokeLinecap="round"
           strokeDasharray={RING_CIRCUMFERENCE}
           strokeDashoffset={offset}
@@ -49,7 +49,7 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-xl font-semibold tabular-nums text-foreground">
+        <span className="text-2xl font-semibold tabular-nums text-foreground">
           {displayScore}
         </span>
         <span className="text-[10px] text-muted-foreground">/{maxScore}</span>

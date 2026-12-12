@@ -43,7 +43,7 @@ export default function IolAuthCard({
     return (
       <section
         aria-label="Estado de conexión con IOL"
-        className="reveal-up flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4"
+        className="reveal-up flex flex-col gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm dark:border-white/[0.06]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -112,7 +112,7 @@ export default function IolAuthCard({
           <summary className="cursor-pointer select-none hover:text-foreground">
             Garantías de autorización y privacidad
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+          <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed text-pretty">
             <li>Solo consultamos datos de mercado y simulaciones.</li>
             <li>
               Consultamos tu saldo y tenencias en modo lectura para mostrarte tu
@@ -131,7 +131,7 @@ export default function IolAuthCard({
   return (
     <section
       aria-labelledby="iol-auth-title"
-      className="reveal-up mx-auto flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-5"
+      className="reveal-up mx-auto flex w-full flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm dark:border-white/[0.06]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -203,7 +203,7 @@ export default function IolAuthCard({
         <p className="font-semibold text-foreground">
           Garantías de autorización y privacidad
         </p>
-        <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed">
+        <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed text-pretty">
           <li>Solo consultamos datos de mercado y simulaciones.</li>
           <li>
             Consultamos tu saldo y tenencias en modo lectura para mostrarte tu

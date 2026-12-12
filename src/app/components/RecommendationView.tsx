@@ -3,7 +3,29 @@ import { OperationSummaryCard } from "@/app/components/OperationSummaryCard";
 import { RecommendedInstrumentCard } from "@/app/components/RecommendedInstrumentCard";
 import { Button } from "@/app/components/ui/button";
 import type { Currency, TermDays } from "@/app/lib/investment-options";
+import type { ReactNode } from "react";
 import type { EngineResult, RiskProfile, ScoredInstrument } from "@/types/engine";
+
+// La IA a veces responde con markdown inline (**negrita**, *cursiva*).
+// Lo convertimos a elementos React (sin dangerouslySetInnerHTML).
+function renderInlineMarkdown(text: string): ReactNode[] {
+  return text
+    .split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*)/g)
+    .filter(Boolean)
+    .map((part, index) => {
+      if (/^(\*\*|__).+(\*\*|__)$/.test(part)) {
+        return (
+          <strong key={index} className="font-semibold text-foreground">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (/^\*.+\*$/.test(part)) {
+        return <em key={index}>{part.slice(1, -1)}</em>;
+      }
+      return part;
+    });
+}
 
 interface RecommendationViewProps {
   result: EngineResult;
@@ -48,8 +70,26 @@ export function RecommendationView({
           Plazo de {days} días · {currency}
         </p>
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Para tu perfil te recomendamos esta inversión
+          El instrumento con mayor puntaje según tus filtros
         </h2>
+        {(explaining || explanation) && (
+          <p
+            aria-live="polite"
+            aria-busy={explaining}
+            className={
+              explaining
+                ? "mt-2 max-w-3xl animate-pulse text-[15px] leading-relaxed text-muted-foreground sm:text-base"
+                : "mt-2 max-w-3xl whitespace-pre-line text-pretty text-[15px] leading-relaxed text-foreground/85 sm:text-base"
+            }
+          >
+            {explaining || !explanation
+              ? "Generando explicación..."
+              : renderInlineMarkdown(explanation)}
+          </p>
+        )}
+        <p className="mt-1 max-w-3xl text-pretty text-[11px] leading-relaxed text-muted-foreground">
+          Esta herramienta compara instrumentos con datos de mercado de IOL. No constituye asesoramiento ni recomendación de inversión. Los rendimientos estimados no garantizan resultados futuros. La decisión es tuya.
+        </p>
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
@@ -73,8 +113,6 @@ export function RecommendationView({
         result={result}
         amount={amount}
         currency={currency}
-        explanation={explanation}
-        explaining={explaining}
       />
 
       <footer className="flex flex-col gap-3 border-t border-border pt-5">

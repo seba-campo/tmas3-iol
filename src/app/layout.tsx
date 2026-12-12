@@ -11,9 +11,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Asesor de inversiones IOL",
+  title: "Simulador de inversiones",
   description:
-    "Asesor financiero determinístico con datos de mercado de IOL en tiempo real.",
+    "Simulador de inversiones con datos de mercado de IOL en tiempo real.",
 };
 
 export const viewport: Viewport = {

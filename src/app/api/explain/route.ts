@@ -19,8 +19,8 @@ export async function POST(req: NextRequest) {
     `${item.instrument.ticker} (${item.instrument.category}) — retorno ${(item.estimatedReturnPct * 100).toFixed(1)}%, vence en ${item.instrument.daysToMaturity} días`;
 
   const context = `Usuario invierte ${amount.toLocaleString("es-AR")} ${currency} a ${horizonDays} días, perfil ${profile}.
-Recomendado: ${describe(rec)}${alternative ? `\nElegido por el usuario (alternativa): ${describe(alternative)}` : ""}
-Alternativas: ${alts.map((a: any) => `${a.instrument.ticker} (${(a.estimatedReturnPct * 100).toFixed(1)}%)`).join(", ")}
+Mayor puntaje del comparador: ${describe(rec)}${alternative ? `\nElegido por el usuario (otra opción): ${describe(alternative)}` : ""}
+Otras opciones: ${alts.map((a: any) => `${a.instrument.ticker} (${(a.estimatedReturnPct * 100).toFixed(1)}%)`).join(", ")}
 Descartados: ${disc.length} instrumentos
 ${breakeven ? `Breakeven inflación: ${breakeven.toFixed(1)}% mensual` : ""}
 ${warnings.length ? `Alertas: ${warnings.join(", ")}` : ""}`;
@@ -29,8 +29,8 @@ ${warnings.length ? `Alertas: ${warnings.join(", ")}` : ""}`;
     model: "claude-haiku-4-5-20251001",
     max_tokens: 300,
     messages: [{ role: "user", content: context }],
-    system: `Sos un asesor financiero que explica resultados de inversión en español rioplatense (voseo), claro y breve. Máximo 4 oraciones. ${alternative ? "Explicá la alternativa que eligió el usuario y en qué se diferencia del recomendado, sin presentarla como la recomendada." : "Explicá por qué se eligió el recomendado."} No uses jerga (nada de TIR, TEM, duration — decí rendimiento, plazo, riesgo).
-No recomiendes nada distinto a lo que el motor eligió. Si hay fondos, mencioná que se pueden rescatar en cualquier momento. Si hay LECAPs en alternativas, aclaralo.`,
+    system: `Explicás en lenguaje simple los resultados de un simulador que compara instrumentos de inversión según los filtros del usuario. Español rioplatense (voseo), claro y breve. Máximo 4 oraciones. ${alternative ? "Describí la opción que eligió el usuario y en qué se diferencia de la de mayor puntaje." : "Describí por qué ese instrumento obtuvo el mayor puntaje según los filtros."} No uses jerga (nada de TIR, TEM, duration — decí rendimiento, plazo, riesgo).
+No des consejos ni recomendaciones: nunca digas "te recomiendo", "te conviene", "deberías" ni "es la mejor opción para vos". Solo describí datos y diferencias; la decisión es del usuario. No menciones instrumentos que no estén en los datos. Si hay fondos, mencioná que se pueden rescatar en cualquier momento. Si hay LECAPs en alternativas, aclaralo.`,
   });
 
   const text = msg.content[0].type === "text" ? msg.content[0].text : "";

@@ -219,15 +219,6 @@ export function OrderConfirmationView({
           )}
         </dl>
 
-        <div className="rounded-lg border border-border p-3.5 text-xs">
-          <p className="font-semibold text-foreground">
-            Parámetros de la orden a enviar
-          </p>
-          <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground">
-            {JSON.stringify(simulation.executionArgs, null, 2)}
-          </pre>
-        </div>
-
         {(simulation.rawSimulation !== undefined ||
           simulation.rawValidation !== undefined) && (
           <details className="rounded-lg border border-border p-3.5 text-xs text-muted-foreground">
@@ -423,6 +414,10 @@ export function OrderConfirmationView({
           </div>
         )}
       </section>
+
+      <p className="text-pretty text-[11px] leading-relaxed text-muted-foreground">
+        Esta herramienta compara instrumentos con datos de mercado de IOL. No constituye asesoramiento ni recomendación de inversión. Los rendimientos estimados no garantizan resultados futuros. La decisión es tuya.
+      </p>
 
       <footer className="flex flex-col-reverse gap-2.5 border-t border-border pt-5 sm:flex-row sm:justify-between">
         <Button

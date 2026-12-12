@@ -29,11 +29,21 @@ export default async function HomePage({
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pb-16 pt-6 sm:px-6">
-      <PortfolioAdvisor
-        initialAuthStatus={initialStatus}
-        authFeedback={params.auth}
-      />
-    </main>
+    <>
+      <main className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-6">
+        <PortfolioAdvisor
+          initialAuthStatus={initialStatus}
+          authFeedback={params.auth}
+        />
+      </main>
+      <footer className="mx-auto w-full max-w-[800px] px-4 pb-10 sm:px-6">
+        <p className="border-t border-border pt-5 text-pretty text-xs leading-relaxed text-muted-foreground">
+          Los rendimientos mostrados son estimativos y no garantizan resultados
+          futuros. Invertir conlleva riesgos, incluyendo la posible pérdida del
+          capital. Esta herramienta es informativa y no constituye asesoramiento
+          financiero profesional.
+        </p>
+      </footer>
+    </>
   );
 }
