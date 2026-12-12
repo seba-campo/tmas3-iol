@@ -90,6 +90,18 @@ export function RecommendationView({
         <p className="mt-1 max-w-3xl text-pretty text-[11px] leading-relaxed text-muted-foreground">
           Esta herramienta compara instrumentos con datos de mercado de IOL. No constituye asesoramiento ni recomendación de inversión. Los rendimientos estimados no garantizan resultados futuros. La decisión es tuya.
         </p>
+        <details className="mt-4 mx-auto max-w-lg">
+          <summary className="cursor-pointer text-center text-xs font-medium text-primary hover:text-primary/80 transition-colors">
+            ¿Cómo funciona el motor?
+          </summary>
+          <div className="mt-3 rounded-2xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground leading-relaxed space-y-2">
+            <p><strong>1. Datos en tiempo real:</strong> Consultamos tasas de LECAPs, BONCAPs, bonos CER, cauciones y fondos comunes a través del MCP de IOL Inversiones.</p>
+            <p><strong>2. Motor de scoring:</strong> Cada instrumento recibe un puntaje de 0 a 100 combinando rendimiento estimado, liquidez y adecuación al plazo. Los pesos se ajustan según tu perfil: conservador prioriza liquidez, agresivo prioriza rendimiento.</p>
+            <p><strong>3. Semáforo:</strong> El mejor puntaje es el recomendado (verde), los que superan el 50% del máximo son alternativas (amarillo), el resto se descarta con motivo (rojo).</p>
+            <p><strong>4. Explicación IA:</strong> Claude Haiku analiza el resultado del motor y lo explica en lenguaje simple, sin recomendar nada distinto.</p>
+            <p><strong>5. Simulación y ejecución:</strong> Podés simular la operación con datos reales del MCP y, si querés, ejecutarla directamente desde acá.</p>
+          </div>
+        </details>
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
