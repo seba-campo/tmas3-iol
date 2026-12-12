@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import type { AuthStatus } from "@/types/auth";
 
 export type FeedbackTone = "success" | "warn" | "error";
@@ -48,25 +49,86 @@ function formatExpiry(expiresAt?: number): string | null {
   }
 }
 
+function clearAuthQueryParam(): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("auth")) return;
+  url.searchParams.delete("auth");
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  window.history.replaceState(null, "", nextUrl);
+}
+
 export function useIolAuthCard({
   initialStatus,
   status: controlledStatus,
   onStatusChange,
   authFeedback,
 }: UseIolAuthCardParams) {
+  const router = useRouter();
   const [internalStatus, setInternalStatus] =
     useState<AuthStatus>(initialStatus);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<AuthFeedback | undefined>(() => {
+    if (!authFeedback) return undefined;
+    if (authFeedback === "connected" && !initialStatus.authenticated) {
+      return undefined;
+    }
+    return FEEDBACK_MESSAGES[authFeedback];
+  });
+  const [formattedExpiry, setFormattedExpiry] = useState<string | null>(null);
+
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
 
   const status = controlledStatus ?? internalStatus;
-  const feedback = authFeedback ? FEEDBACK_MESSAGES[authFeedback] : undefined;
-  const formattedExpiry = formatExpiry(status.expiresAt);
 
   function updateStatus(nextStatus: AuthStatus) {
     setInternalStatus(nextStatus);
-    onStatusChange?.(nextStatus);
+    onStatusChangeRef.current?.(nextStatus);
   }
+
+  useEffect(() => {
+    setInternalStatus(initialStatus);
+  }, [
+    initialStatus.authenticated,
+    initialStatus.configured,
+    initialStatus.expiresAt,
+  ]);
+
+  useEffect(() => {
+    setFormattedExpiry(formatExpiry(status.expiresAt));
+  }, [status.expiresAt]);
+
+  useEffect(() => {
+    clearAuthQueryParam();
+
+    let cancelled = false;
+    async function syncStatus() {
+      try {
+        const res = await fetch("/api/auth/iol/status", {
+          method: "GET",
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const nextStatus = (await res.json()) as AuthStatus;
+        if (cancelled) return;
+        updateStatus(nextStatus);
+        if (!nextStatus.authenticated) {
+          setFeedback((prev) =>
+            prev?.text === FEEDBACK_MESSAGES.connected.text ? undefined : prev,
+          );
+        }
+      } catch {
+        // Silencioso en sincronización inicial; el usuario puede reintentar manualmente.
+      }
+    }
+
+    void syncStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleRefreshStatus() {
     setBusy(true);
@@ -81,6 +143,11 @@ export function useIolAuthCard({
       }
       const nextStatus = (await res.json()) as AuthStatus;
       updateStatus(nextStatus);
+      if (!nextStatus.authenticated) {
+        setFeedback(undefined);
+        clearAuthQueryParam();
+      }
+      router.refresh();
     } catch {
       setActionError("No se pudo verificar el estado de la sesión.");
     } finally {
@@ -103,6 +170,12 @@ export function useIolAuthCard({
         authenticated: false,
         configured: status.configured,
       });
+      clearAuthQueryParam();
+      setFeedback({
+        tone: "warn",
+        text: "Sesión desconectada correctamente.",
+      });
+      router.refresh();
     } catch {
       setActionError("No se pudo cerrar la sesión.");
     } finally {

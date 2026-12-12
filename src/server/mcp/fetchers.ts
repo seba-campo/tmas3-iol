@@ -6,7 +6,12 @@
 
 import type { IolSession } from "../../types/auth";
 import type { Instrument } from "../../types/engine";
-import { callMcpTool } from "./client";
+import {
+  McpAuthRequiredError,
+  callMcpTool,
+  withMcpSession,
+  type ScopedMcpToolCaller,
+} from "./client";
 
 type Currency = Instrument["currency"];
 
@@ -19,19 +24,36 @@ interface ToolCallResult {
   content?: Array<{ type: string; text?: string }>;
 }
 
+function unwrapToolResult(tool: string, result: ToolCallResult): unknown {
+  if (result.isError) throw new Error(`MCP ${tool} devolvió error: ${JSON.stringify(result.content)}`);
+  if (result.structuredContent !== undefined) return result.structuredContent;
+  const text = result.content?.find((c) => c.type === "text")?.text;
+  if (text === undefined) throw new Error(`MCP ${tool}: respuesta sin contenido de texto`);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`MCP ${tool}: JSON inválido (${reason}): ${text.slice(0, 200)}`);
+  }
+}
+
 /**
- * Adapta `callMcpTool` (cliente OAuth de Seba, devuelve el resultado crudo de `tools/call`) a un
- * McpCaller que devuelve el payload JSON. La sesión refrescada (`updatedSession`) se descarta
- * acá: la ruta ya renueva el token con `getValidSessionFromRequest` antes de llamar.
+ * Adapta `callMcpTool` para llamadas individuales fuera de `withMcpSession`.
  */
 function sessionCaller(session: IolSession): McpCaller {
   return async (tool, args) => {
     const { result } = await callMcpTool<ToolCallResult>(session, tool, args);
-    if (result.isError) throw new Error(`MCP ${tool} devolvió error: ${JSON.stringify(result.content)}`);
-    if (result.structuredContent !== undefined) return result.structuredContent;
-    const text = result.content?.find((c) => c.type === "text")?.text;
-    if (text === undefined) throw new Error(`MCP ${tool}: respuesta sin contenido de texto`);
-    return JSON.parse(text) as unknown;
+    return unwrapToolResult(tool, result);
+  };
+}
+
+/**
+ * Adapta una sesión MCP compartida (`withMcpSession`) a la firma `McpCaller`.
+ */
+function scopedCaller(call: ScopedMcpToolCaller): McpCaller {
+  return async (tool, args) => {
+    const result = await call<ToolCallResult>(tool, args);
+    return unwrapToolResult(tool, result);
   };
 }
 
@@ -266,15 +288,59 @@ export async function fetchFCI(
 // Todo junto
 // ---------------------------------------------------------------------------
 
+export async function fetchAllInstrumentsWithSession(
+  session: IolSession,
+  currency: Currency,
+  call?: McpCaller,
+): Promise<{ instruments: Instrument[]; updatedSession?: IolSession }> {
+  const runWithCaller = async (activeCall: McpCaller): Promise<Instrument[]> => {
+    const settled = await Promise.allSettled([
+      fetchBonds(session, currency, activeCall),
+      fetchCaucion(session, currency, activeCall),
+      fetchFCI(session, currency, activeCall),
+    ]);
+
+    const instruments: Instrument[] = [];
+    let firstRejection: unknown;
+    let rejectionCount = 0;
+
+    for (const outcome of settled) {
+      if (outcome.status === "fulfilled") {
+        instruments.push(...outcome.value);
+        continue;
+      }
+      if (outcome.reason instanceof McpAuthRequiredError) {
+        throw outcome.reason;
+      }
+      rejectionCount += 1;
+      if (firstRejection === undefined) {
+        firstRejection = outcome.reason;
+      }
+      console.warn("[mcp/fetchers] error parcial:", outcome.reason);
+    }
+
+    if (rejectionCount === settled.length) {
+      throw firstRejection;
+    }
+
+    return instruments;
+  };
+
+  if (call) {
+    return { instruments: await runWithCaller(call) };
+  }
+
+  const { result, updatedSession } = await withMcpSession(session, (rawCall) =>
+    runWithCaller(scopedCaller(rawCall)),
+  );
+  return { instruments: result, updatedSession };
+}
+
 export async function fetchAllInstruments(
   session: IolSession,
   currency: Currency,
-  call: McpCaller = sessionCaller(session),
+  call?: McpCaller,
 ): Promise<Instrument[]> {
-  const [bonds, caucion, fci] = await Promise.all([
-    fetchBonds(session, currency, call),
-    fetchCaucion(session, currency, call),
-    fetchFCI(session, currency, call),
-  ]);
-  return [...bonds, ...caucion, ...fci];
+  const { instruments } = await fetchAllInstrumentsWithSession(session, currency, call);
+  return instruments;
 }

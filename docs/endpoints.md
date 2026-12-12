@@ -94,7 +94,7 @@ La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + P
 - **Query params:** `code`, `state` (o `error`, `error_description`).
 - **Propósito:** valida `state` y vigencia de `iol_oauth_tx`, intercambia `code` en `/token` usando `code_verifier`, guarda la sesión cifrada en `iol_session` y limpia `iol_oauth_tx`.
 - **Respuestas:**
-  - `302 Found` → `/?auth=connected` si la autenticación fue exitosa.
+  - `302 Found` → `/` (URL limpia) si la autenticación fue exitosa.
   - `302 Found` → `/?auth=denied` si el usuario canceló (`error=access_denied`).
   - `302 Found` → `/?auth=error` si el `state`, `code` o intercambio de token es inválido.
 

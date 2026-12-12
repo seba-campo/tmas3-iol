@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdvisorHeader } from "@/app/components/AdvisorHeader";
 import { InvestmentForm } from "@/app/components/InvestmentForm";
 import IolAuthCard from "@/app/components/IolAuthCard";
@@ -36,6 +36,14 @@ export function PortfolioAdvisor({
   authFeedback,
 }: PortfolioAdvisorProps) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>(initialAuthStatus);
+
+  useEffect(() => {
+    setAuthStatus(initialAuthStatus);
+  }, [
+    initialAuthStatus.authenticated,
+    initialAuthStatus.configured,
+    initialAuthStatus.expiresAt,
+  ]);
   const [step, setStep] = useState<Step>("setup");
   const [profile, setProfile] = useState<RiskProfile>("moderate");
   const [currency, setCurrency] = useState<Currency>("ARS");

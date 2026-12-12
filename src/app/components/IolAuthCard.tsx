@@ -70,6 +70,12 @@ export default function IolAuthCard({
             >
               Verificar estado
             </Button>
+            <a
+              href="/api/auth/iol/login"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              Reconectar
+            </a>
             <Button
               variant="outline"
               size="sm"

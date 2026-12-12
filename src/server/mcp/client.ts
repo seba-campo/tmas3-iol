@@ -1,4 +1,8 @@
-import crypto from "node:crypto";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { NextRequest } from "next/server";
 import {
   discoverOAuthMetadata,
@@ -14,6 +18,8 @@ import {
 import type { IolSession } from "@/types/auth";
 
 const REFRESH_LEEWAY_MS = 60 * 1000;
+const SESSION_EXPIRED_MESSAGE =
+  "La sesión de IOL expiró o fue revocada. Volvé a conectar tu cuenta.";
 
 export class McpAuthRequiredError extends Error {
   public readonly status = 401;
@@ -24,22 +30,17 @@ export class McpAuthRequiredError extends Error {
   }
 }
 
-interface JsonRpcResponse<T> {
-  jsonrpc?: string;
-  id?: string | number | null;
-  result?: T;
-  error?: {
-    code?: number;
-    message?: string;
-    data?: unknown;
-  };
-}
-
 export interface McpToolDefinition {
   name: string;
   description?: string;
   inputSchema?: unknown;
 }
+
+export type ScopedMcpToolCaller = <T = unknown>(
+  toolName: string,
+  args?: Record<string, unknown>,
+  authOptions?: ToolAuthorizationOptions,
+) => Promise<T>;
 
 export async function getValidSessionFromRequest(
   req: NextRequest,
@@ -78,96 +79,102 @@ export async function getValidSessionFromRequest(
   }
 }
 
-function parseMcpPayload<T>(rawText: string, contentType: string): T {
-  let jsonText = rawText.trim();
-
-  if (contentType.includes("text/event-stream") || jsonText.startsWith("event:") || jsonText.startsWith("data:")) {
-    const dataLines = jsonText
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => line.slice("data:".length).trim())
-      .filter((line) => line.length > 0 && line !== "[DONE]");
-
-    const lastFrame = dataLines[dataLines.length - 1];
-    if (!lastFrame) {
-      throw new Error("Respuesta SSE vacía desde el servidor MCP de IOL.");
-    }
-    jsonText = lastFrame;
-  }
-
-  const parsed = JSON.parse(jsonText) as JsonRpcResponse<T>;
-  if (parsed.error) {
-    throw new Error(
-      parsed.error.message ||
-        `Error JSON-RPC del MCP (${parsed.error.code ?? "desconocido"})`,
-    );
-  }
-  if (parsed.result === undefined) {
-    throw new Error("Respuesta JSON-RPC del MCP sin campo result.");
-  }
-  return parsed.result;
+function getMcpEndpointUrl(): URL {
+  return new URL(getIolMcpBaseUrl());
 }
 
-async function sendMcpRpc<T>(
-  session: IolSession,
-  method: string,
-  params: Record<string, unknown>,
-): Promise<{ result: T; updatedSession?: IolSession }> {
-  const endpoint = `${getIolMcpBaseUrl()}/mcp`;
-  const rpcBody = JSON.stringify({
-    jsonrpc: "2.0",
-    id: crypto.randomUUID(),
-    method,
-    params,
-  });
+function isHttp401Error(err: unknown): boolean {
+  if (err instanceof StreamableHTTPError && err.code === 401) {
+    return true;
+  }
+  return err instanceof Error && /\b401\b/.test(err.message);
+}
 
-  const doPost = (accessToken: string) =>
-    fetch(endpoint, {
-      method: "POST",
+async function tryConnectMcpClient(accessToken: string): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(getMcpEndpointUrl(), {
+    requestInit: {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
       },
-      body: rpcBody,
-      cache: "no-store",
-    });
+    },
+  });
+  const client = new Client({ name: "tmas3-iol", version: "0.1.0" });
+  try {
+    await client.connect(transport);
+    return client;
+  } catch (err) {
+    await client.close().catch(() => {});
+    throw err;
+  }
+}
 
-  let activeSession = session;
-  let updatedSession: IolSession | undefined;
-  let res = await doPost(activeSession.tokens.accessToken);
+async function connectMcpClient(
+  session: IolSession,
+): Promise<{ client: Client; activeSession: IolSession; updatedSession?: IolSession }> {
+  try {
+    const client = await tryConnectMcpClient(session.tokens.accessToken);
+    return { client, activeSession: session };
+  } catch (err) {
+    if (!isHttp401Error(err)) {
+      throw err;
+    }
 
-  if (res.status === 401 && activeSession.tokens.refreshToken) {
+    if (!session.tokens.refreshToken) {
+      throw new McpAuthRequiredError(SESSION_EXPIRED_MESSAGE);
+    }
+
     const metadata = await discoverOAuthMetadata();
     const refreshedTokens = await refreshAccessToken({
       metadata,
-      clientId: activeSession.clientId,
-      refreshToken: activeSession.tokens.refreshToken,
+      clientId: session.clientId,
+      refreshToken: session.tokens.refreshToken,
     });
-    activeSession = {
-      ...activeSession,
+    const updatedSession: IolSession = {
+      ...session,
       tokens: refreshedTokens,
     };
-    updatedSession = activeSession;
-    res = await doPost(activeSession.tokens.accessToken);
-  }
 
-  if (res.status === 401) {
-    throw new McpAuthRequiredError(
-      "La sesión de IOL expiró o fue revocada. Volvé a conectar tu cuenta.",
-    );
+    try {
+      const client = await tryConnectMcpClient(updatedSession.tokens.accessToken);
+      return { client, activeSession: updatedSession, updatedSession };
+    } catch (retryErr) {
+      if (isHttp401Error(retryErr)) {
+        throw new McpAuthRequiredError(SESSION_EXPIRED_MESSAGE);
+      }
+      throw retryErr;
+    }
   }
+}
 
-  const rawText = await res.text();
-  if (!res.ok) {
-    throw new Error(
-      `Error HTTP ${res.status} al invocar el MCP de IOL: ${rawText.slice(0, 300)}`,
-    );
+export async function withMcpSession<T>(
+  session: IolSession,
+  run: (callTool: ScopedMcpToolCaller) => Promise<T>,
+): Promise<{ result: T; updatedSession?: IolSession }> {
+  const { client, updatedSession } = await connectMcpClient(session);
+
+  const callTool: ScopedMcpToolCaller = async <R = unknown>(
+    toolName: string,
+    args: Record<string, unknown> = {},
+    authOptions?: ToolAuthorizationOptions,
+  ): Promise<R> => {
+    assertToolAuthorized(toolName, authOptions);
+    try {
+      const res = await client.callTool({ name: toolName, arguments: args });
+      return res as R;
+    } catch (err) {
+      if (isHttp401Error(err)) {
+        throw new McpAuthRequiredError(SESSION_EXPIRED_MESSAGE);
+      }
+      throw err;
+    }
+  };
+
+  try {
+    const result = await run(callTool);
+    return { result, updatedSession };
+  } finally {
+    await client.close().catch(() => {});
   }
-
-  const contentType = res.headers.get("content-type") || "";
-  const result = parseMcpPayload<T>(rawText, contentType);
-  return { result, updatedSession };
 }
 
 export async function callMcpTool<T = unknown>(
@@ -177,22 +184,29 @@ export async function callMcpTool<T = unknown>(
   authOptions?: ToolAuthorizationOptions,
 ): Promise<{ result: T; updatedSession?: IolSession }> {
   assertToolAuthorized(toolName, authOptions);
-  return sendMcpRpc<T>(session, "tools/call", {
-    name: toolName,
-    arguments: args,
-  });
+  return withMcpSession(session, (call) => call<T>(toolName, args, authOptions));
 }
 
 export async function listAllowedMcpTools(
   session: IolSession,
 ): Promise<{ tools: McpToolDefinition[]; updatedSession?: IolSession }> {
-  const { result, updatedSession } = await sendMcpRpc<{
-    tools?: McpToolDefinition[];
-  }>(session, "tools/list", {});
-
-  const allowed = (result.tools ?? []).filter(
-    (tool) => getToolPolicy(tool.name) !== "forbidden",
-  );
-
-  return { tools: allowed, updatedSession };
+  const { client, updatedSession } = await connectMcpClient(session);
+  try {
+    const res = await client.listTools();
+    const allowed: McpToolDefinition[] = (res.tools ?? [])
+      .filter((tool) => getToolPolicy(tool.name) !== "forbidden")
+      .map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      }));
+    return { tools: allowed, updatedSession };
+  } catch (err) {
+    if (isHttp401Error(err)) {
+      throw new McpAuthRequiredError(SESSION_EXPIRED_MESSAGE);
+    }
+    throw err;
+  } finally {
+    await client.close().catch(() => {});
+  }
 }
