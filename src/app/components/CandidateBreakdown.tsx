@@ -110,6 +110,12 @@ export function CandidateBreakdown({
                       <p className="truncate text-xs text-muted-foreground">
                         {CATEGORY_LABELS[item.instrument.category]} ·{" "}
                         {maturityLabel}
+                        {item.estimatedCosts !== undefined &&
+                          ` · Gastos est. ${formatCurrency(
+                            item.estimatedCosts.totalExpenses,
+                            currency,
+                            2,
+                          )}`}
                       </p>
                     </div>
                   </div>

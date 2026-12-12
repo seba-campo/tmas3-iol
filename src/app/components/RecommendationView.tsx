@@ -2,11 +2,7 @@ import { CandidateBreakdown } from "@/app/components/CandidateBreakdown";
 import { OperationSummaryCard } from "@/app/components/OperationSummaryCard";
 import { RecommendedInstrumentCard } from "@/app/components/RecommendedInstrumentCard";
 import { Button } from "@/app/components/ui/button";
-import {
-  formatCurrency,
-  type Currency,
-  type TermDays,
-} from "@/app/lib/investment-options";
+import type { Currency, TermDays } from "@/app/lib/investment-options";
 import type { EngineResult, RiskProfile, ScoredInstrument } from "@/types/engine";
 
 interface RecommendationViewProps {
@@ -16,7 +12,9 @@ interface RecommendationViewProps {
   amount: number;
   currency: Currency;
   days: TermDays;
-  isConfirmed: boolean;
+  simulating: boolean;
+  simulationError: string | null;
+  needsAuthReconnect?: boolean;
   onSelectTicker: (ticker: string) => void;
   onBack: () => void;
   onAdvance: () => void;
@@ -29,7 +27,9 @@ export function RecommendationView({
   amount,
   currency,
   days,
-  isConfirmed,
+  simulating,
+  simulationError,
+  needsAuthReconnect = false,
   onSelectTicker,
   onBack,
   onAdvance,
@@ -72,22 +72,39 @@ export function RecommendationView({
       />
 
       <footer className="flex flex-col gap-3 border-t border-border pt-6">
-        {isConfirmed && (
-          <p
-            role="status"
-            className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent"
+        {simulationError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
-            Instrumento {selected.instrument.ticker} seleccionado por{" "}
-            {formatCurrency(amount, currency)}. Próximo paso: simular costos
-            exactos en IOL antes de confirmar la operación.
-          </p>
+            <p>{simulationError}</p>
+            {needsAuthReconnect && (
+              <a
+                href="/api/auth/iol/login"
+                className="mt-2 inline-block font-semibold underline underline-offset-4"
+              >
+                Reconectar con IOL
+              </a>
+            )}
+          </div>
         )}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <Button type="button" variant="outline" size="lg" onClick={onBack}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={simulating}
+            onClick={onBack}
+          >
             Volver
           </Button>
-          <Button type="button" size="lg" onClick={onAdvance}>
-            Avanzar
+          <Button
+            type="button"
+            size="lg"
+            disabled={simulating}
+            onClick={onAdvance}
+          >
+            {simulating ? "Simulando en IOL..." : "Avanzar"}
           </Button>
         </div>
       </footer>

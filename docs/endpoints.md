@@ -74,9 +74,9 @@ La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + P
   - `iol_oauth_tx` (`HttpOnly`, `SameSite=Lax`, `Path=/api/auth/iol`, TTL 10 min): guarda `state`, `codeVerifier`, `clientId` y `redirectUri` durante el handshake OAuth.
   - `iol_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, TTL 7 días; con chunking automático `iol_session.0..7` si supera 3400 bytes): guarda `{ tokens, clientId, createdAt }`.
 - **Autorización de herramientas MCP (`src/server/mcp/policy.ts`):**
-  - **Lectura / simulación permitida:** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_quote`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`.
+  - **Lectura / simulación permitida:** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_info`, `get_asset_quote`, `get_ddjj`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`, `validate_caucion`, `validate_fci_subscription`.
   - **Prohibidas (Regla 6) + default-deny:** `get_balance`, `get_portfolio`, `get_activities` y cualquier herramienta no listada devuelven `403`.
-  - **Ejecución (Regla 7):** `place_order`, `place_caucion`, `subscribe_fci` requieren un token firmado emitido tras la simulación y confirmación explícita del usuario.
+  - **Ejecución (Regla 7):** `place_order`, `place_caucion`, `subscribe_fci` y `accept_ddjj` requieren un token firmado emitido tras la simulación/lectura previa y confirmación explícita del usuario.
 
 ### 3. `GET /api/auth/iol/login`
 
@@ -126,6 +126,27 @@ La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + P
   "authenticated": false
 }
 ```
+
+### 7. `POST /api/simulate`
+
+- **Route Handler:** `src/app/api/simulate/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/simulate.ts` (`handleSimulate`) → `src/server/mcp/orders.ts` (`simulateOrderWithMcp`)
+- **Body:** `{ instrument: Instrument, amount: number }`
+- **Propósito:** simula y valida la operación en el MCP de IOL (`simulate_fixed_income_by_amount` + `validate_order` / `validate_caucion` / `validate_fci_subscription`) sin enviar órdenes al mercado, y emite un `executionToken` firmado (TTL 5 min) ligado al hash de la simulación.
+
+### 8. `POST /api/execute`
+
+- **Route Handler:** `src/app/api/execute/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/execute.ts` (`handleExecute`) → `src/server/mcp/orders.ts` (`executeOrderWithMcp`)
+- **Body:** `{ tool, ticker, amount, currency, executionToken, confirmed: true, executionArgs }`
+- **Propósito:** verifica confirmación explícita, firma/expiración del `executionToken`, hash de los parámetros simulados y guardrail en `src/server/mcp/policy.ts` antes de invocar `place_order`, `place_caucion` o `subscribe_fci` en el MCP de IOL.
+
+### 9. `POST /api/ddjj/accept`
+
+- **Route Handler:** `src/app/api/ddjj/accept/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/ddjj-accept.ts` (`handleAcceptDdjj`) → `src/server/mcp/orders.ts` (`acceptDdjjAndResimulateWithMcp`)
+- **Body:** `{ instrument, amount, acceptToken, confirmed: true, acceptArgs }`
+- **Propósito:** verifica el `acceptToken` firmado y confirmación explícita del usuario, invoca `accept_ddjj` en el MCP de IOL y re-valida la orden con el `ddjj_token` resultante para emitir el nuevo `SimulateOrderResponse` habilitado para ejecutar.
 
 ---
 

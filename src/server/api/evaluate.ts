@@ -4,7 +4,8 @@ import { writeSessionCookies } from "../auth/session";
 import { evaluate, filterInstruments } from "../engine";
 import { getValidSessionFromRequest, McpAuthRequiredError } from "../mcp/client";
 import { fetchAllInstrumentsWithSession } from "../mcp/fetchers";
-import type { EngineInput, RiskProfile } from "../../types/engine";
+import { estimateCostsForInstruments } from "../mcp/orders";
+import type { EngineInput, EngineResult, RiskProfile } from "../../types/engine";
 
 const PROFILES: readonly RiskProfile[] = ["conservative", "moderate", "aggressive"];
 
@@ -91,8 +92,9 @@ export async function handleEvaluate(request: NextRequest) {
     instruments,
   };
 
+  let engineResult: EngineResult;
   try {
-    return respond(NextResponse.json(evaluate(input), { status: 200 }));
+    engineResult = evaluate(input);
   } catch {
     // evaluate lanza cuando todos los instrumentos se descartan (docs/reglas-motor.md §8, punto 14).
     return respond(
@@ -106,4 +108,35 @@ export async function handleEvaluate(request: NextRequest) {
       ),
     );
   }
+
+  try {
+    const candidates = [engineResult.recommended, ...engineResult.alternatives];
+    const { costsByTicker, updatedSession } = await estimateCostsForInstruments(
+      activeSession,
+      candidates.map((c) => c.instrument),
+      amount,
+    );
+    if (updatedSession) {
+      activeSession = updatedSession;
+      sessionRefreshed = true;
+    }
+
+    const withCosts = (item: EngineResult["recommended"]) => {
+      const estimatedCosts = costsByTicker.get(item.instrument.ticker);
+      return estimatedCosts ? { ...item, estimatedCosts } : item;
+    };
+
+    engineResult = {
+      ...engineResult,
+      recommended: withCosts(engineResult.recommended),
+      alternatives: engineResult.alternatives.map(withCosts),
+    };
+  } catch (err) {
+    if (err instanceof McpAuthRequiredError) {
+      return NextResponse.json({ ok: false, error: err.message }, { status: 401 });
+    }
+    console.warn("[evaluate] no se pudieron estimar costos MCP:", err);
+  }
+
+  return respond(NextResponse.json(engineResult, { status: 200 }));
 }
