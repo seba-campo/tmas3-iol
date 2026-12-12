@@ -78,7 +78,7 @@ export function AccountDashboard({
   return (
     <section
       aria-labelledby="account-dashboard-title"
-      className="reveal-up flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-8"
+      className="reveal-up flex flex-col gap-6 rounded-xl border border-border bg-card p-5"
       style={cssVars({ "--delay": "40ms" })}
     >
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -133,7 +133,7 @@ export function AccountDashboard({
       {summary && summary.warnings.length > 0 && (
         <div
           role="status"
-          className="flex flex-col gap-1 rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+          className="flex flex-col gap-1 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 dark:text-amber-300"
         >
           {summary.warnings.map((warning) => (
             <p key={warning}>{warning}</p>

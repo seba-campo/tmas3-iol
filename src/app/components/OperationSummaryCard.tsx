@@ -36,17 +36,17 @@ export function OperationSummaryCard({
   return (
     <section
       aria-labelledby="operation-summary-title"
-      className="reveal-up flex flex-col gap-5 rounded-3xl border border-border bg-muted/40 p-5 sm:p-6"
+      className="reveal-up flex flex-col gap-4 rounded-xl border border-border bg-muted/40 p-5"
       style={cssVars({ "--delay": "240ms" })}
     >
       <h2
         id="operation-summary-title"
-        className="text-base font-semibold text-muted-foreground"
+        className="text-sm font-semibold text-muted-foreground"
       >
         Resumen estimado y comisiones
       </h2>
 
-      <dl className="flex flex-col gap-2.5 text-sm">
+      <dl className="flex flex-col gap-2 text-sm">
         <SummaryRow
           label="Instrumento seleccionado"
           value={`${instrument.ticker} (${CATEGORY_LABELS[instrument.category]})`}
@@ -109,7 +109,7 @@ export function OperationSummaryCard({
             value={formatCurrency(netGain, currency, 2)}
           />
         )}
-        <div className="border-t border-border pt-2.5">
+        <div className="border-t border-border pt-2">
           <SummaryRow
             label={
               costs ? "Total neto estimado al plazo" : "Total estimado al plazo"
@@ -124,13 +124,13 @@ export function OperationSummaryCard({
         <p
           aria-live="polite"
           aria-busy={explaining}
-          className="whitespace-pre-line rounded-2xl border border-border bg-card/60 p-4 text-pretty text-xs leading-relaxed text-muted-foreground"
+          className="whitespace-pre-line rounded-lg border border-border bg-card/60 p-3.5 text-pretty text-xs leading-relaxed text-muted-foreground"
         >
           {explaining ? "Generando explicación..." : explanation}
         </p>
       )}
 
-      <p className="text-pretty text-xs leading-relaxed text-muted-foreground">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
         {costs
           ? "Comisiones y gastos estimados por el MCP de IOL. Los importes finales se confirman en el paso siguiente antes de operar."
           : "Los aranceles, impuestos y costos finales de IOL se calculan en el paso de simulación oficial antes de confirmar cualquier operación."}
@@ -152,8 +152,8 @@ function SummaryRow({
     <div className="flex items-center justify-between gap-3">
       <dt className="text-muted-foreground">{label}</dt>
       <dd
-        className={`font-semibold tabular-nums ${
-          highlight ? "text-accent" : "text-foreground"
+        className={`text-right font-semibold tabular-nums ${
+          highlight ? "text-primary" : "text-foreground"
         }`}
       >
         {value}

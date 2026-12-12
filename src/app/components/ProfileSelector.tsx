@@ -18,7 +18,7 @@ export function ProfileSelector({ value, onChange }: ProfileSelectorProps) {
 
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-3 text-sm font-medium text-foreground">
+      <legend className="mb-2 text-sm font-medium text-foreground">
         Tu perfil de riesgo
       </legend>
       <div className="grid grid-cols-3 gap-2">
@@ -39,7 +39,7 @@ export function ProfileSelector({ value, onChange }: ProfileSelectorProps) {
               onBlur={() => setPreviewLevel(null)}
               className="peer sr-only"
             />
-            <span className="flex min-h-12 items-center justify-center rounded-2xl border border-border bg-muted/40 px-3 py-3 text-center text-sm font-medium text-muted-foreground transition-colors peer-checked:border-accent peer-checked:bg-accent/15 peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+            <span className="flex h-10 items-center justify-center rounded-lg border border-border bg-transparent px-3 text-center text-sm font-medium text-muted-foreground transition-colors peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
               {option.label}
             </span>
           </label>
@@ -47,7 +47,7 @@ export function ProfileSelector({ value, onChange }: ProfileSelectorProps) {
       </div>
       <p
         aria-live="polite"
-        className="min-h-14 rounded-2xl bg-muted/50 p-3 text-sm leading-relaxed text-muted-foreground"
+        className="min-h-12 rounded-lg bg-muted/60 p-3 text-sm leading-relaxed text-muted-foreground"
       >
         {shownOption?.description}
       </p>

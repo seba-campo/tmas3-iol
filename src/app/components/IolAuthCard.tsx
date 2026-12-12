@@ -13,9 +13,9 @@ interface IolAuthCardProps {
 }
 
 const BANNER_STYLES: Record<FeedbackTone, string> = {
-  success: "border-accent/40 bg-accent/10 text-accent",
-  warn: "border-amber-400/40 bg-amber-500/10 text-amber-200",
-  error: "border-destructive/40 bg-destructive/10 text-destructive",
+  success: "border-success/30 bg-success/5 text-success",
+  warn: "border-amber-500/30 bg-amber-500/5 text-amber-600 dark:text-amber-400",
+  error: "border-destructive/30 bg-destructive/5 text-destructive",
 };
 
 export default function IolAuthCard({
@@ -43,32 +43,32 @@ export default function IolAuthCard({
     return (
       <section
         aria-label="Estado de conexión con IOL"
-        className="reveal-up flex flex-col gap-3 rounded-3xl border border-border bg-card px-5 py-4 sm:px-6"
+        className="reveal-up flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-xs font-semibold text-accent">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
               <span
                 aria-hidden="true"
-                className="size-2 rounded-full bg-accent"
+                className="size-1.5 rounded-full bg-success"
               />
               Conectado a IOL
             </span>
             {formattedExpiry && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Token válido hasta: {formattedExpiry}
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                Válido hasta: {formattedExpiry}
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleRefreshStatus}
               disabled={busy}
             >
-              Verificar estado
+              Verificar
             </Button>
             <a
               href="/api/auth/iol/login"
@@ -82,7 +82,7 @@ export default function IolAuthCard({
               onClick={handleLogout}
               disabled={busy}
             >
-              {busy ? "Procesando..." : "Desconectar"}
+              {busy ? "..." : "Desconectar"}
             </Button>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function IolAuthCard({
           <div
             role="status"
             className={cn(
-              "rounded-2xl border px-4 py-2.5 text-sm",
+              "rounded-lg border px-3.5 py-2 text-sm",
               BANNER_STYLES[feedback.tone],
             )}
           >
@@ -102,7 +102,7 @@ export default function IolAuthCard({
         {actionError && (
           <div
             role="alert"
-            className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2 text-sm text-destructive"
           >
             {actionError}
           </div>
@@ -131,11 +131,11 @@ export default function IolAuthCard({
   return (
     <section
       aria-labelledby="iol-auth-title"
-      className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-8"
+      className="reveal-up mx-auto flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="iol-auth-title" className="text-lg font-semibold">
+          <h2 id="iol-auth-title" className="text-base font-semibold">
             Conexión con InvertirOnline (IOL)
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -144,12 +144,12 @@ export default function IolAuthCard({
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
           <span
             aria-hidden="true"
-            className="size-2 rounded-full bg-muted-foreground"
+            className="size-1.5 rounded-full bg-muted-foreground"
           />
-          Sin conexión a IOL
+          Sin conexión
         </span>
       </div>
 
@@ -157,7 +157,7 @@ export default function IolAuthCard({
         <div
           role="status"
           className={cn(
-            "rounded-2xl border px-4 py-3 text-sm",
+            "rounded-lg border px-3.5 py-2.5 text-sm",
             BANNER_STYLES[feedback.tone],
           )}
         >
@@ -168,10 +168,10 @@ export default function IolAuthCard({
       {!status.configured && (
         <div
           role="alert"
-          className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+          className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-sm text-amber-600 dark:text-amber-400"
         >
-          Configurá <code className="font-mono">SESSION_SECRET</code> en tu
-          archivo <code className="font-mono">.env</code> (mínimo 16
+          Configurá <code className="font-mono text-xs">SESSION_SECRET</code> en
+          tu archivo <code className="font-mono text-xs">.env</code> (mínimo 16
           caracteres) para habilitar la conexión con IOL.
         </div>
       )}
@@ -179,7 +179,7 @@ export default function IolAuthCard({
       {actionError && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive"
         >
           {actionError}
         </div>
@@ -192,18 +192,18 @@ export default function IolAuthCard({
           className={cn(
             buttonVariants({ variant: "default", size: "lg" }),
             "w-full sm:w-auto",
-            !status.configured && "pointer-events-none opacity-50",
+            !status.configured && "pointer-events-none opacity-40",
           )}
         >
           Conectar con IOL
         </a>
       </div>
 
-      <div className="border-t border-border pt-4 text-xs text-muted-foreground">
+      <div className="border-t border-border pt-3.5 text-xs text-muted-foreground">
         <p className="font-semibold text-foreground">
-          Garantías de autorización y privacidad:
+          Garantías de autorización y privacidad
         </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+        <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed">
           <li>Solo consultamos datos de mercado y simulaciones.</li>
           <li>
             Consultamos tu saldo y tenencias en modo lectura para mostrarte tu

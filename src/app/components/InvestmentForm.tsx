@@ -35,8 +35,8 @@ export function InvestmentForm({
   const daysAreValid = isTermDays(days);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-foreground">Moneda</p>
         <div role="group" aria-label="Moneda" className="grid grid-cols-2 gap-2">
           {CURRENCIES.map((option) => (
@@ -51,7 +51,7 @@ export function InvestmentForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <label
           htmlFor="investment-amount"
           className="text-sm font-medium text-foreground"
@@ -89,20 +89,20 @@ export function InvestmentForm({
             onAmountChange(raw === "" ? 0 : Number(raw));
           }}
           placeholder="Otro monto"
-          className="h-11 w-full rounded-2xl border border-border bg-muted/40 px-4 text-base tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-destructive"
+          className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-destructive"
         />
         {!amountIsValid && (
           <p
             id="investment-amount-error"
             role="alert"
-            className="text-sm text-destructive"
+            className="text-xs text-destructive"
           >
             Ingresá un monto mayor a cero.
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-foreground">Plazo</p>
         <div
           role="group"
@@ -135,13 +135,13 @@ export function InvestmentForm({
             onDaysChange(raw === "" ? 0 : Number(raw));
           }}
           placeholder="Otros días"
-          className="h-11 w-full rounded-2xl border border-border bg-muted/40 px-4 text-base tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-destructive"
+          className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-destructive"
         />
         {!daysAreValid && (
           <p
             id="investment-days-error"
             role="alert"
-            className="text-sm text-destructive"
+            className="text-xs text-destructive"
           >
             Ingresá una cantidad entera de días entre 1 y {MAX_TERM_DAYS}.
           </p>
@@ -166,10 +166,10 @@ function ChoiceButton({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "h-11 cursor-pointer rounded-2xl border px-3 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "h-10 cursor-pointer rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         pressed
-          ? "border-accent bg-accent/15 text-foreground"
-          : "border-border bg-muted/40 text-muted-foreground hover:text-foreground",
+          ? "border-primary bg-primary/10 text-foreground"
+          : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:border-muted-foreground/30",
       )}
     >
       {children}

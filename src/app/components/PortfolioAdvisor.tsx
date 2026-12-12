@@ -529,7 +529,7 @@ export function PortfolioAdvisor({
           {step === "setup" && (
             <section
               aria-labelledby="setup-title"
-              className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl border border-border bg-card p-5 sm:p-8"
+              className="reveal-up mx-auto flex w-full flex-col gap-6 rounded-xl border border-border bg-card p-5"
             >
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <button
@@ -559,7 +559,7 @@ export function PortfolioAdvisor({
           {error && (
             <div
               role="alert"
-              className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive"
             >
               <p>{error}</p>
               {!authStatus.authenticated && authStatus.configured && (
@@ -588,7 +588,7 @@ export function PortfolioAdvisor({
       {step === "empty" && (
         <section
           aria-labelledby="empty-result-title"
-          className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-8"
+          className="reveal-up mx-auto flex w-full flex-col gap-5 rounded-xl border border-border bg-card p-5"
         >
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium text-destructive">
