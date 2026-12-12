@@ -651,6 +651,8 @@ function extractValidationId(rawValidation: unknown): string | undefined {
 }
 
 const DDJJ_TOKEN_KEYS = [
+  "ddjj_accept_token",
+  "ddjjaccepttoken",
   "ddjj_token",
   "ddjjtoken",
   "ddjj",
