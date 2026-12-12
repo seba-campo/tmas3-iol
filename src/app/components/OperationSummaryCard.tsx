@@ -12,6 +12,8 @@ interface OperationSummaryCardProps {
   result: EngineResult;
   amount: number;
   currency: Currency;
+  explanation: string | null;
+  explaining: boolean;
 }
 
 export function OperationSummaryCard({
@@ -19,6 +21,8 @@ export function OperationSummaryCard({
   result,
   amount,
   currency,
+  explanation,
+  explaining,
 }: OperationSummaryCardProps) {
   const { instrument } = selected;
   const isCer = instrument.category === "cer";
@@ -116,17 +120,14 @@ export function OperationSummaryCard({
         </div>
       </dl>
 
-      {result.warnings.length > 0 && (
-        <div className="rounded-2xl border border-border bg-card/60 p-4">
-          <p className="text-xs font-semibold text-foreground">
-            Alertas del motor
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
-            {result.warnings.map((warning, idx) => (
-              <li key={`${idx}-${warning}`}>{warning}</li>
-            ))}
-          </ul>
-        </div>
+      {(explaining || explanation) && (
+        <p
+          aria-live="polite"
+          aria-busy={explaining}
+          className="whitespace-pre-line rounded-2xl border border-border bg-card/60 p-4 text-pretty text-xs leading-relaxed text-muted-foreground"
+        >
+          {explaining ? "Generando explicación..." : explanation}
+        </p>
       )}
 
       <p className="text-pretty text-xs leading-relaxed text-muted-foreground">

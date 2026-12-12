@@ -12,6 +12,8 @@ interface RecommendationViewProps {
   amount: number;
   currency: Currency;
   days: TermDays;
+  explanation: string | null;
+  explaining: boolean;
   simulating: boolean;
   simulationError: string | null;
   needsAuthReconnect?: boolean;
@@ -27,6 +29,8 @@ export function RecommendationView({
   amount,
   currency,
   days,
+  explanation,
+  explaining,
   simulating,
   simulationError,
   needsAuthReconnect = false,
@@ -69,6 +73,8 @@ export function RecommendationView({
         result={result}
         amount={amount}
         currency={currency}
+        explanation={isRecommended ? explanation : null}
+        explaining={isRecommended && explaining}
       />
 
       <footer className="flex flex-col gap-3 border-t border-border pt-6">

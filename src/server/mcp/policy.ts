@@ -17,6 +17,8 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "validate_order",
   "validate_caucion",
   "validate_fci_subscription",
+  "get_balance",
+  "get_portfolio",
 ]);
 
 export const EXECUTION_TOOLS = new Set<string>([
@@ -27,8 +29,6 @@ export const EXECUTION_TOOLS = new Set<string>([
 ]);
 
 export const FORBIDDEN_TOOLS = new Set<string>([
-  "get_balance",
-  "get_portfolio",
   "get_activities",
 ]);
 
@@ -71,7 +71,7 @@ export function getToolPolicy(toolName: string): McpToolPolicy {
 
 /**
  * Aplica los guardrails de autorización antes de cualquier llamada al MCP de IOL:
- * - Regla 6: bloquea herramientas de datos personales y aplica default-deny.
+ * - Regla 6: `get_balance` y `get_portfolio` están habilitados en solo lectura para mostrar el resumen de cuenta del usuario autenticado; `get_activities` permanece bloqueado y se aplica default-deny.
  * - Regla 7: exige token de confirmación firmado emitido tras simular para herramientas de ejecución.
  */
 export function assertToolAuthorized(

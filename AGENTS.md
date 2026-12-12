@@ -29,7 +29,7 @@
 
 5. **No hardcodear datos de mercado.** Los datos vienen del MCP, nunca escritos a mano en el código.
 
-6. **No usar datos personales.** No llamar a herramientas del MCP que devuelvan saldo, portafolio o movimientos del usuario.
+6. **Uso mínimo de datos personales.** `get_balance` y `get_portfolio` están permitidos únicamente en modo lectura para mostrar el resumen inicial de saldo y tenencias del usuario autenticado (nunca se pasan a un LLM ni se persisten). No llamar a `get_activities`.
 
 7. **Ejecutar solo después de simular.** El flujo es: recomendar → simular → si el usuario confirma, ejecutar. Nunca ejecutar sin que el usuario haya visto la simulación y confirmado.
 
@@ -114,8 +114,11 @@ type RejectionReason =
 - `place_order`, `place_caucion`, `subscribe_fci` — ejecutan operaciones reales
 - Flujo obligatorio: simulación → el usuario ve costos → confirma → se ejecuta
 
+### Resumen de cuenta (solo lectura para dashboard del usuario)
+- `get_balance`, `get_portfolio` — saldo disponible y tenencias actuales para el dashboard inicial del usuario autenticado (no se pasan a IA ni se persisten)
+
 ### Prohibidas (nunca llamar)
-- `get_balance`, `get_portfolio`, `get_activities` — datos personales
+- `get_activities` — historial de movimientos personales
 
 ## Lo que devuelve el MCP de verdad (verificado el 10/12/2026)
 
@@ -140,8 +143,8 @@ type RejectionReason =
 
 ### 2. Autorización y guardrails en `src/server/mcp/policy.ts`
 
-- **Lectura y simulación permitida (con sesión válida de IOL):** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_quote`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`.
-- **Bloqueo duro de datos personales (Regla 6) + default-deny:** `get_balance`, `get_portfolio`, `get_activities` y cualquier herramienta no listada en la allowlist son rechazadas en `assertToolAuthorized` antes de invocar al MCP.
+- **Lectura y simulación permitida (con sesión válida de IOL):** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_info`, `get_asset_quote`, `get_ddjj`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`, `validate_caucion`, `validate_fci_subscription`, más `get_balance` y `get_portfolio` en solo lectura únicamente para el resumen inicial de cuenta del usuario autenticado (nunca enviados a un LLM ni persistidos).
+- **Bloqueo duro (Regla 6) + default-deny:** `get_activities` y cualquier herramienta no listada en la allowlist son rechazadas en `assertToolAuthorized` antes de invocar al MCP.
 - **Ejecución con doble candado (Regla 7):** `place_order`, `place_caucion` y `subscribe_fci` requieren un token de confirmación firmado de corta duración emitido por el servidor tras la simulación (`tool`, `ticker`, `amount`, `currency`, `simulationHash`) más la confirmación explícita del usuario.
 
 ### 3. Flujo funcional

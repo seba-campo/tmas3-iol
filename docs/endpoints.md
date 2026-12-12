@@ -74,8 +74,8 @@ La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + P
   - `iol_oauth_tx` (`HttpOnly`, `SameSite=Lax`, `Path=/api/auth/iol`, TTL 10 min): guarda `state`, `codeVerifier`, `clientId` y `redirectUri` durante el handshake OAuth.
   - `iol_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, TTL 7 días; con chunking automático `iol_session.0..7` si supera 3400 bytes): guarda `{ tokens, clientId, createdAt }`.
 - **Autorización de herramientas MCP (`src/server/mcp/policy.ts`):**
-  - **Lectura / simulación permitida:** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_info`, `get_asset_quote`, `get_ddjj`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`, `validate_caucion`, `validate_fci_subscription`.
-  - **Prohibidas (Regla 6) + default-deny:** `get_balance`, `get_portfolio`, `get_activities` y cualquier herramienta no listada devuelven `403`.
+  - **Lectura / simulación permitida:** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_info`, `get_asset_quote`, `get_ddjj`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`, `validate_caucion`, `validate_fci_subscription`, `get_balance` (solo lectura para dashboard), `get_portfolio` (solo lectura para dashboard).
+  - **Prohibidas (Regla 6) + default-deny:** `get_activities` y cualquier herramienta no listada devuelven `403`.
   - **Ejecución (Regla 7):** `place_order`, `place_caucion`, `subscribe_fci` y `accept_ddjj` requieren un token firmado emitido tras la simulación/lectura previa y confirmación explícita del usuario.
 
 ### 3. `GET /api/auth/iol/login`
@@ -147,6 +147,16 @@ La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + P
 - **Implementación:** `src/server/api/ddjj-accept.ts` (`handleAcceptDdjj`) → `src/server/mcp/orders.ts` (`acceptDdjjAndResimulateWithMcp`)
 - **Body:** `{ instrument, amount, acceptToken, confirmed: true, acceptArgs }`
 - **Propósito:** verifica el `acceptToken` firmado y confirmación explícita del usuario, invoca `accept_ddjj` en el MCP de IOL y re-valida la orden con el `ddjj_token` resultante para emitir el nuevo `SimulateOrderResponse` habilitado para ejecutar.
+
+### 10. `GET /api/account/summary`
+
+- **Route Handler:** `src/app/api/account/summary/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/account-summary.ts` (`handleAccountSummary`) → `src/server/mcp/account.ts` (`fetchAccountSummaryWithSession`)
+- **Propósito:** consulta `get_balance` y `get_portfolio` en el MCP de IOL en modo solo lectura para el usuario autenticado y devuelve un `AccountSummary` normalizado (`Cache-Control: no-store`, sin persistir ni enviar a un LLM).
+- **Respuestas:**
+  - `200 OK` → `AccountSummary` (`{ fetchedAt, balances, portfolioTotal?, portfolioCurrency, holdingsCount, holdings, warnings }`).
+  - `401 Unauthorized` → si no hay sesión válida o expiró.
+  - `502 Bad Gateway` → si fallan ambas consultas al MCP de IOL.
 
 ---
 

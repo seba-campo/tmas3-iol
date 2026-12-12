@@ -114,7 +114,10 @@ export default function IolAuthCard({
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
             <li>Solo consultamos datos de mercado y simulaciones.</li>
-            <li>Nunca accedemos a tu saldo, portafolio ni movimientos.</li>
+            <li>
+              Consultamos tu saldo y tenencias en modo lectura para mostrarte tu
+              resumen; nunca accedemos a tus movimientos.
+            </li>
             <li>
               Nunca ejecutamos operaciones sin simulación previa y tu
               confirmación explícita.
@@ -202,7 +205,10 @@ export default function IolAuthCard({
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
           <li>Solo consultamos datos de mercado y simulaciones.</li>
-          <li>Nunca accedemos a tu saldo, portafolio ni movimientos.</li>
+          <li>
+            Consultamos tu saldo y tenencias en modo lectura para mostrarte tu
+            resumen; nunca accedemos a tus movimientos.
+          </li>
           <li>
             Nunca ejecutamos operaciones sin simulación previa y tu confirmación
             explícita.

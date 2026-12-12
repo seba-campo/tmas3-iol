@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AccountDashboard } from "@/app/components/AccountDashboard";
 import { AdvisorHeader } from "@/app/components/AdvisorHeader";
 import { InvestmentForm } from "@/app/components/InvestmentForm";
 import IolAuthCard from "@/app/components/IolAuthCard";
@@ -11,6 +12,7 @@ import { Button } from "@/app/components/ui/button";
 import {
   CATEGORY_LABELS,
   DEFAULT_TERM_DAYS,
+  PROFILE_LABELS,
   REJECTION_REASON_LABELS,
   defaultAmountFor,
   isTermDays,
@@ -18,18 +20,20 @@ import {
   type Currency,
   type TermDays,
 } from "@/app/lib/investment-options";
+import type { AccountSummary } from "@/types/account";
 import type { AuthStatus } from "@/types/auth";
 import type {
   DiscardedInstrument,
   EngineResult,
   RiskProfile,
 } from "@/types/engine";
+import type { ExplainRequest, ExplainResponse } from "@/types/explain";
 import type {
   ExecuteOrderResponse,
   SimulateOrderResponse,
 } from "@/types/orders";
 
-type Step = "setup" | "recommendation" | "confirm" | "empty";
+type Step = "dashboard" | "setup" | "recommendation" | "confirm" | "empty";
 
 interface PortfolioAdvisorProps {
   initialAuthStatus: AuthStatus;
@@ -49,7 +53,12 @@ export function PortfolioAdvisor({
     initialAuthStatus.configured,
     initialAuthStatus.expiresAt,
   ]);
-  const [step, setStep] = useState<Step>("setup");
+  const [step, setStep] = useState<Step>("dashboard");
+  const [accountSummary, setAccountSummary] = useState<AccountSummary | null>(
+    null,
+  );
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
   const [profile, setProfile] = useState<RiskProfile>("moderate");
   const [currency, setCurrency] = useState<Currency>("ARS");
   const [amount, setAmount] = useState<number>(defaultAmountFor("ARS"));
@@ -61,6 +70,9 @@ export function PortfolioAdvisor({
   const [emptyDiscarded, setEmptyDiscarded] = useState<DiscardedInstrument[]>(
     [],
   );
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  const explainAbortRef = useRef<AbortController | null>(null);
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
   const [simulationError, setSimulationError] = useState<string | null>(null);
@@ -78,12 +90,94 @@ export function PortfolioAdvisor({
   const [debugStatus, setDebugStatus] = useState<number | null>(null);
   const [debugOutput, setDebugOutput] = useState<string | null>(null);
 
+  const loadAccountSummary = useCallback(async () => {
+    setAccountLoading(true);
+    setAccountError(null);
+
+    try {
+      const res = await fetch("/api/account/summary", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | AccountSummary
+        | { ok?: false; error?: string }
+        | null;
+
+      if (res.status === 401) {
+        setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+        setAccountSummary(null);
+        setAccountError(null);
+        setStep("dashboard");
+        return;
+      }
+
+      if (!res.ok || !payload || !("balances" in payload)) {
+        setAccountError(
+          (payload && "error" in payload && payload.error) ||
+            "No pudimos cargar el resumen de tu cuenta en IOL.",
+        );
+        return;
+      }
+
+      setAccountSummary(payload);
+    } catch {
+      setAccountError(
+        "Error de conexión al consultar tu resumen de cuenta en IOL.",
+      );
+    } finally {
+      setAccountLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authStatus.authenticated) {
+      void loadAccountSummary();
+    } else {
+      setAccountSummary(null);
+      setAccountError(null);
+      setStep("dashboard");
+    }
+  }, [authStatus.authenticated, loadAccountSummary]);
+
   const canContinue = isValidAmount(amount) && isTermDays(days);
 
   function handleCurrencyChange(next: Currency) {
     setCurrency(next);
     setAmount(defaultAmountFor(next));
     setError(null);
+  }
+
+  // La explicación es opcional: si falla, la tarjeta muestra la descripción del perfil.
+  async function loadExplanation(body: ExplainRequest) {
+    explainAbortRef.current?.abort();
+    const controller = new AbortController();
+    explainAbortRef.current = controller;
+    setExplanation(null);
+    setExplaining(true);
+
+    try {
+      const res = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      const payload = (await res.json().catch(() => null)) as
+        | Partial<ExplainResponse>
+        | null;
+
+      if (controller.signal.aborted) return;
+      if (res.ok && typeof payload?.explanation === "string") {
+        setExplanation(payload.explanation.trim() || null);
+      }
+    } catch {
+      // Error de red o pedido cancelado: queda el texto por defecto.
+    } finally {
+      if (explainAbortRef.current === controller) setExplaining(false);
+    }
   }
 
   async function handleContinue() {
@@ -161,6 +255,13 @@ export function PortfolioAdvisor({
       setSelectedTicker(payload.recommended.instrument.ticker);
       setEmptyDiscarded([]);
       setStep("recommendation");
+      void loadExplanation({
+        amount,
+        currency,
+        horizonDays: days,
+        profile: PROFILE_LABELS[profile] as ExplainRequest["profile"],
+        engineResult: payload,
+      });
     } catch {
       setError(
         "Error de conexión al consultar el motor de evaluación. Verificá tu red e intentá otra vez.",
@@ -347,7 +448,12 @@ export function PortfolioAdvisor({
     setExecutionResult(null);
     setDdjjError(null);
     setError(null);
-    setStep("setup");
+    if (authStatus.authenticated) {
+      setStep("dashboard");
+      void loadAccountSummary();
+    } else {
+      setStep("setup");
+    }
   }
 
   async function handleDebugEvaluate() {
@@ -408,14 +514,38 @@ export function PortfolioAdvisor({
         authFeedback={authFeedback}
       />
 
-      {step === "setup" && (
-        <section
-          aria-labelledby="setup-title"
-          className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl border border-border bg-card p-5 sm:p-8"
-        >
-          <h2 id="setup-title" className="sr-only">
-            Configurá tu inversión
-          </h2>
+      {authStatus.authenticated && (
+        <>
+          {step === "dashboard" && (
+            <AccountDashboard
+              summary={accountSummary}
+              loading={accountLoading}
+              error={accountError}
+              onRefresh={loadAccountSummary}
+              onStartInvestment={() => setStep("setup")}
+            />
+          )}
+
+          {step === "setup" && (
+            <section
+              aria-labelledby="setup-title"
+              className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl border border-border bg-card p-5 sm:p-8"
+            >
+              <div className="flex items-center justify-between border-b border-border pb-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setStep("dashboard");
+                  }}
+                  className="cursor-pointer text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  ← Volver a mi resumen
+                </button>
+              </div>
+              <h2 id="setup-title" className="sr-only">
+                Configurá tu inversión
+              </h2>
           <ProfileSelector value={profile} onChange={setProfile} />
           <InvestmentForm
             currency={currency}
@@ -530,6 +660,8 @@ export function PortfolioAdvisor({
           amount={amount}
           currency={currency}
           days={days}
+          explanation={explanation}
+          explaining={explaining}
           simulating={simulating}
           simulationError={simulationError}
           needsAuthReconnect={!authStatus.authenticated && authStatus.configured}
@@ -563,6 +695,8 @@ export function PortfolioAdvisor({
           onConfirmExecute={handleExecuteOrder}
           onReset={handleResetFlow}
         />
+      )}
+        </>
       )}
 
     </>
