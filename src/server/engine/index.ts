@@ -10,6 +10,7 @@ import type {
   EngineResult,
   Instrument,
   RejectionReason,
+  RiskProfile,
   ScoredInstrument,
 } from "../../types/engine";
 
@@ -47,7 +48,15 @@ export interface ScoringContext {
   amountArs: number;
   horizonDays: number;
   bestReturnPct: number;              // mejor returnPct del grupo que pasó los filtros
+  profile?: RiskProfile;              // perfil de riesgo; default "conservative"
 }
+
+/** Pesos máximos del score por perfil (suman 100): rendimiento + liquidez + horizonte. */
+export const SCORE_WEIGHTS: Record<RiskProfile, { base: number; liquidity: number; horizon: number }> = {
+  conservative: { base: 50, liquidity: 25, horizon: 25 },
+  moderate: { base: 60, liquidity: 20, horizon: 20 },
+  aggressive: { base: 70, liquidity: 15, horizon: 15 },
+};
 
 // ---------------------------------------------------------------------------
 // Función principal
@@ -75,6 +84,7 @@ export function evaluate(input: EngineInput): EngineResult {
     amountArs: input.amountArs,
     horizonDays: input.horizonDays,
     bestReturnPct,
+    profile: input.profile,
   };
   const scored: ScoredInstrument[] = estimates
     .map(({ instrument, estimate }) => ({
@@ -282,14 +292,18 @@ function caucion1dRate(input: EngineInput): number | undefined {
 // ---------------------------------------------------------------------------
 
 /**
- * Score de 0 a 100 = base (0-50) + liquidez (5/15/25) + ajuste al horizonte (10/15/25).
+ * Score de 0 a 100 = rendimiento + liquidez + ajuste al horizonte. Los pesos máximos
+ * dependen del perfil (SCORE_WEIGHTS); los buckets de liquidez (5/15/25) y horizonte
+ * (10/15/25) se escalan proporcionalmente al peso máximo del perfil.
  */
 export function scoreInstrument(
   instrument: Instrument,
   estimate: ReturnEstimate,
   ctx: ScoringContext,
 ): number {
-  const base = ctx.bestReturnPct > 0 ? (50 * Math.max(estimate.returnPct, 0)) / ctx.bestReturnPct : 0;
+  const w = SCORE_WEIGHTS[ctx.profile ?? "conservative"];
+  const scale = (points: number) => (points / 25) * (w.liquidity); // liquidez y horizonte pesan igual
+  const base = ctx.bestReturnPct > 0 ? (w.base * Math.max(estimate.returnPct, 0)) / ctx.bestReturnPct : 0;
 
   // Caución y FCI son de rescate a demanda y el MCP no informa su liquidez: se tratan como la mejor.
   const onDemand = instrument.category === "caucion" || instrument.category === "fci";
@@ -307,7 +321,7 @@ export function scoreInstrument(
   else if (estimate.leftoverDays <= LEFTOVER_DAYS_THRESHOLD) horizon = 25;
   else horizon = 15;
 
-  return Math.min(100, Math.max(0, base + liquidity + horizon));
+  return Math.min(100, Math.max(0, base + scale(liquidity) + scale(horizon)));
 }
 
 // ---------------------------------------------------------------------------
