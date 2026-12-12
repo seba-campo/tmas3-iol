@@ -653,10 +653,40 @@ function extractValidationId(rawValidation: unknown): string | undefined {
 const DDJJ_TOKEN_KEYS = [
   "ddjj_token",
   "ddjjtoken",
+  "ddjj",
+  "token",
   "affidavit_token",
   "ddjj_acceptance_token",
   "acceptance_token",
+  "accept_token",
+  "accepted_token",
 ];
+
+function extractDdjjToken(rawAccept: unknown): string | undefined {
+  if (!rawAccept) return undefined;
+  const explicit = findFirstString([rawAccept], [
+    "ddjj_token",
+    "ddjjToken",
+    "acceptance_token",
+    "accept_token",
+    "accepted_token",
+    "validation_token",
+    "token",
+    "ddjj",
+    "id",
+  ]);
+  if (explicit) return explicit;
+
+  let matched: string | undefined;
+  walkObjects(rawAccept, (key, value) => {
+    if (matched !== undefined || typeof value !== "string") return;
+    const norm = key.toLowerCase();
+    if ((norm.includes("token") || norm.includes("ddjj")) && value.trim()) {
+      matched = value.trim();
+    }
+  });
+  return matched;
+}
 
 function matchOperationEnum(
   schema: unknown,
@@ -971,29 +1001,43 @@ function buildBondOrderArgs(
   );
 }
 
-export async function simulateOrderWithMcp(
-  session: IolSession,
+async function simulateOrderInSession(
+  callTool: ScopedMcpToolCaller,
+  listTools: () => Promise<McpToolDefinition[]>,
   instrument: Instrument,
   amount: number,
-  options?: { ddjjToken?: string },
-): Promise<{ response: SimulateOrderResponse; updatedSession?: IolSession }> {
+  options?: { ddjjToken?: string; preloadedTools?: McpToolDefinition[] },
+): Promise<SimulateOrderResponse> {
   const executionTool = executionToolForCategory(instrument.category);
   const dueDate = todayArgentinaIso();
   const ddjjToken = options?.ddjjToken;
 
-  const { result, updatedSession } = await withMcpSession(
-    session,
-    async (callTool, listTools) => {
-      const tools = await listTools();
-      const toolMap = new Map<string, McpToolDefinition>(
-        tools.map((t) => [t.name, t]),
-      );
-      const executionToolAvailable = toolMap.has(executionTool);
+  const tools = options?.preloadedTools ?? (await listTools());
+  const toolMap = new Map<string, McpToolDefinition>(
+    tools.map((t) => [t.name, t]),
+  );
+  const executionToolAvailable = toolMap.has(executionTool);
 
-      let rawSimulation: unknown;
-      let rawValidation: unknown;
-      let executionArgs: Record<string, unknown>;
-      const extraWarnings: string[] = [];
+  if (process.env.NODE_ENV !== "production") {
+    const valToolName =
+      instrument.category === "caucion"
+        ? "validate_caucion"
+        : instrument.category === "fci"
+          ? "validate_fci_subscription"
+          : "validate_order";
+    console.info(
+      "[mcp/orders] order schemas:",
+      JSON.stringify({
+        validate: toolMap.get(valToolName)?.inputSchema,
+        execute: toolMap.get(executionTool)?.inputSchema,
+      }),
+    );
+  }
+
+  let rawSimulation: unknown;
+  let rawValidation: unknown;
+  let executionArgs: Record<string, unknown>;
+  const extraWarnings: string[] = [];
 
       if (instrument.category === "caucion") {
         const validateDef = toolMap.get("validate_caucion");
@@ -1358,7 +1402,18 @@ export async function simulateOrderWithMcp(
       };
 
       return response;
-    },
+}
+
+export async function simulateOrderWithMcp(
+  session: IolSession,
+  instrument: Instrument,
+  amount: number,
+  options?: { ddjjToken?: string },
+): Promise<{ response: SimulateOrderResponse; updatedSession?: IolSession }> {
+  const { result, updatedSession } = await withMcpSession(
+    session,
+    async (callTool, listTools) =>
+      simulateOrderInSession(callTool, listTools, instrument, amount, options),
   );
 
   return { response: result, updatedSession };
@@ -1397,11 +1452,8 @@ export async function acceptDdjjAndResimulateWithMcp(
     );
   }
 
-  let activeSession = session;
-  let updatedSessionFromAccept: IolSession | undefined;
-
-  const { result: ddjjToken, updatedSession } = await withMcpSession(
-    activeSession,
+  const { result, updatedSession } = await withMcpSession(
+    session,
     async (callTool, listTools) => {
       const tools = await listTools();
       if (!tools.some((t) => t.name === "accept_ddjj")) {
@@ -1417,37 +1469,31 @@ export async function acceptDdjjAndResimulateWithMcp(
         currency: req.instrument.currency,
       });
       const rawAccept = unwrapMcpResult("accept_ddjj", raw);
+      const ddjjToken = extractDdjjToken(rawAccept);
       if (process.env.NODE_ENV !== "production") {
         console.info(
           "[mcp/orders] rawAcceptDdjj:",
           JSON.stringify(rawAccept)?.slice(0, 1000),
         );
+        console.info("[mcp/orders] extracted ddjjToken present:", {
+          present: Boolean(ddjjToken),
+          length: ddjjToken?.length ?? 0,
+        });
       }
-      return findFirstString([rawAccept], [
-        "ddjj_token",
-        "ddjjToken",
-        "token",
-        "acceptance_token",
-        "id",
-      ]);
+
+      return simulateOrderInSession(
+        callTool,
+        listTools,
+        req.instrument,
+        req.amount,
+        { ddjjToken, preloadedTools: tools },
+      );
     },
   );
 
-  if (updatedSession) {
-    activeSession = updatedSession;
-    updatedSessionFromAccept = updatedSession;
-  }
-
-  const simulated = await simulateOrderWithMcp(
-    activeSession,
-    req.instrument,
-    req.amount,
-    { ddjjToken },
-  );
-
   return {
-    response: simulated.response,
-    updatedSession: simulated.updatedSession ?? updatedSessionFromAccept,
+    response: result,
+    updatedSession,
   };
 }
 
