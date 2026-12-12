@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 import {
   CATEGORY_LABELS,
   REJECTION_REASON_LABELS,
@@ -7,6 +11,8 @@ import {
 } from "@/app/lib/investment-options";
 import { cn, cssVars } from "@/app/lib/utils";
 import type { EngineResult } from "@/types/engine";
+
+const ALTERNATIVES_LIMIT = 3;
 
 const SEGMENT_COLORS = [
   "bg-chart-2",
@@ -31,7 +37,12 @@ export function CandidateBreakdown({
   amount,
   currency,
 }: CandidateBreakdownProps) {
+  const [showAll, setShowAll] = useState(false);
   const candidates = [result.recommended, ...result.alternatives];
+  const hiddenCount = Math.max(0, result.alternatives.length - ALTERNATIVES_LIMIT);
+  const visibleCandidates = showAll
+    ? candidates
+    : candidates.slice(0, ALTERNATIVES_LIMIT + 1);
 
   return (
     <section
@@ -57,7 +68,7 @@ export function CandidateBreakdown({
       </header>
 
       <ul className="flex flex-col gap-3">
-        {candidates.map((item, index) => {
+        {visibleCandidates.map((item, index) => {
           const isRecommended = index === 0;
           const isSelected = item.instrument.ticker === selectedTicker;
           const colorClass = SEGMENT_COLORS[index % SEGMENT_COLORS.length];
@@ -147,6 +158,17 @@ export function CandidateBreakdown({
           );
         })}
       </ul>
+
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((prev) => !prev)}
+          className="w-full cursor-pointer rounded-2xl border border-border bg-muted/30 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {showAll ? "Ver menos alternativas" : "Ver más alternativas"}
+        </button>
+      )}
 
       {result.discarded.length > 0 && (
         <details className="rounded-2xl border border-border bg-muted/20 p-4 text-xs text-muted-foreground">

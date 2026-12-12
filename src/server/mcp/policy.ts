@@ -17,8 +17,13 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "validate_order",
   "validate_caucion",
   "validate_fci_subscription",
+<<<<<<< HEAD
   "get_balance",
   "get_portfolio",
+=======
+  "accept_ddjj",
+  "subscribe_fci",
+>>>>>>> main
 ]);
 
 export const EXECUTION_TOOLS = new Set<string>([
