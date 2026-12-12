@@ -162,7 +162,10 @@ export async function fetchCaucion(
   currency: Currency,
   call: McpCaller = sessionCaller(session),
 ): Promise<Instrument[]> {
-  const rows = unwrapList(await call("get_caucion_rates", { currency })) as CaucionRow[];
+  const raw = await call("get_caucion_rates", { currency });
+  console.log("[DEBUG fetchCaucion] raw:", JSON.stringify(raw));
+  const rows = unwrapList(raw) as CaucionRow[];
+  console.log("[DEBUG fetchCaucion] rows after unwrap:", rows.length);
   const out: Instrument[] = [];
   for (const r of rows) {
     const days = num(r.days);
@@ -276,5 +279,6 @@ export async function fetchAllInstruments(
     fetchCaucion(session, currency, call),
     fetchFCI(session, currency, call),
   ]);
+  console.log("[DEBUG fetchAll]", { bonds: bonds.length, caucion: caucion.length, fci: fci.length });
   return [...bonds, ...caucion, ...fci];
 }
