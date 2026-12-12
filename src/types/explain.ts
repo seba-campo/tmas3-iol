@@ -7,6 +7,7 @@ export interface ExplainRequest {
   horizonDays: number;
   profile: "Conservador" | "Moderado" | "Agresivo";
   engineResult: EngineResult;
+  selectedTicker?: string;        // opción elegida; si falta, se explica la recomendada
 }
 
 export interface ExplainResponse {

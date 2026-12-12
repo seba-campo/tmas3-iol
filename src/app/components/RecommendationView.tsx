@@ -73,8 +73,8 @@ export function RecommendationView({
         result={result}
         amount={amount}
         currency={currency}
-        explanation={isRecommended ? explanation : null}
-        explaining={isRecommended && explaining}
+        explanation={explanation}
+        explaining={explaining}
       />
 
       <footer className="flex flex-col gap-3 border-t border-border pt-6">

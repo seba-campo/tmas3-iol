@@ -666,7 +666,16 @@ export function PortfolioAdvisor({
           simulationError={simulationError}
           needsAuthReconnect={!authStatus.authenticated && authStatus.configured}
           onSelectTicker={(ticker) => {
+            if (ticker === selected.instrument.ticker) return;
             setSelectedTicker(ticker);
+            void loadExplanation({
+              amount,
+              currency,
+              horizonDays: days,
+              profile: PROFILE_LABELS[profile] as ExplainRequest["profile"],
+              engineResult: result,
+              selectedTicker: ticker,
+            });
             setSimulationError(null);
             setSimulation(null);
           }}
