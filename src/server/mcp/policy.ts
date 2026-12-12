@@ -14,12 +14,15 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "simulate_fixed_income_by_amount",
   "validate_order",
   "validate_fci_subscription",
+  "get_ddjj",
+  "accept_ddjj",
+  // DEMO: subscribe_fci sin executionToken (el flujo de confirmación firmada no está armado).
+  "subscribe_fci",
 ]);
 
 export const EXECUTION_TOOLS = new Set<string>([
   "place_order",
   "place_caucion",
-  "subscribe_fci",
 ]);
 
 export const FORBIDDEN_TOOLS = new Set<string>([
