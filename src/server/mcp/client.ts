@@ -146,9 +146,45 @@ async function connectMcpClient(
   }
 }
 
+async function fetchAllAllowedTools(
+  client: Client,
+): Promise<McpToolDefinition[]> {
+  const allTools: Array<{
+    name: string;
+    description?: string;
+    inputSchema?: unknown;
+  }> = [];
+  let cursor: string | undefined;
+
+  for (let page = 0; page < 10; page += 1) {
+    const res = await client.listTools(cursor ? { cursor } : undefined);
+    allTools.push(...(res.tools ?? []));
+    if (!res.nextCursor) break;
+    cursor = res.nextCursor;
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.info(
+      "[mcp/client] tools/list del servidor:",
+      allTools.map((t) => t.name),
+    );
+  }
+
+  return allTools
+    .filter((tool) => getToolPolicy(tool.name) !== "forbidden")
+    .map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+    }));
+}
+
 export async function withMcpSession<T>(
   session: IolSession,
-  run: (callTool: ScopedMcpToolCaller) => Promise<T>,
+  run: (
+    callTool: ScopedMcpToolCaller,
+    listTools: () => Promise<McpToolDefinition[]>,
+  ) => Promise<T>,
 ): Promise<{ result: T; updatedSession?: IolSession }> {
   const { client, updatedSession } = await connectMcpClient(session);
 
@@ -169,8 +205,19 @@ export async function withMcpSession<T>(
     }
   };
 
+  const listTools = async (): Promise<McpToolDefinition[]> => {
+    try {
+      return await fetchAllAllowedTools(client);
+    } catch (err) {
+      if (isHttp401Error(err)) {
+        throw new McpAuthRequiredError(SESSION_EXPIRED_MESSAGE);
+      }
+      throw err;
+    }
+  };
+
   try {
-    const result = await run(callTool);
+    const result = await run(callTool, listTools);
     return { result, updatedSession };
   } finally {
     await client.close().catch(() => {});
@@ -192,14 +239,7 @@ export async function listAllowedMcpTools(
 ): Promise<{ tools: McpToolDefinition[]; updatedSession?: IolSession }> {
   const { client, updatedSession } = await connectMcpClient(session);
   try {
-    const res = await client.listTools();
-    const allowed: McpToolDefinition[] = (res.tools ?? [])
-      .filter((tool) => getToolPolicy(tool.name) !== "forbidden")
-      .map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-      }));
+    const allowed = await fetchAllAllowedTools(client);
     return { tools: allowed, updatedSession };
   } catch (err) {
     if (isHttp401Error(err)) {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AdvisorHeader } from "@/app/components/AdvisorHeader";
 import { InvestmentForm } from "@/app/components/InvestmentForm";
 import IolAuthCard from "@/app/components/IolAuthCard";
+import { OrderConfirmationView } from "@/app/components/OrderConfirmationView";
 import { ProfileSelector } from "@/app/components/ProfileSelector";
 import { RecommendationView } from "@/app/components/RecommendationView";
 import { Button } from "@/app/components/ui/button";
@@ -23,8 +24,12 @@ import type {
   EngineResult,
   RiskProfile,
 } from "@/types/engine";
+import type {
+  ExecuteOrderResponse,
+  SimulateOrderResponse,
+} from "@/types/orders";
 
-type Step = "setup" | "recommendation" | "empty";
+type Step = "setup" | "recommendation" | "confirm" | "empty";
 
 interface PortfolioAdvisorProps {
   initialAuthStatus: AuthStatus;
@@ -57,7 +62,17 @@ export function PortfolioAdvisor({
     [],
   );
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
-  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [simulationError, setSimulationError] = useState<string | null>(null);
+  const [simulation, setSimulation] = useState<SimulateOrderResponse | null>(
+    null,
+  );
+  const [executing, setExecuting] = useState(false);
+  const [executeError, setExecuteError] = useState<string | null>(null);
+  const [executionResult, setExecutionResult] =
+    useState<ExecuteOrderResponse | null>(null);
+  const [acceptingDdjj, setAcceptingDdjj] = useState(false);
+  const [ddjjError, setDdjjError] = useState<string | null>(null);
 
   const [debugLoading, setDebugLoading] = useState(false);
   const [debugStatus, setDebugStatus] = useState<number | null>(null);
@@ -83,7 +98,10 @@ export function PortfolioAdvisor({
 
     setLoading(true);
     setError(null);
-    setIsConfirmed(false);
+    setSimulation(null);
+    setSimulationError(null);
+    setExecutionResult(null);
+    setExecuteError(null);
 
     try {
       const res = await fetch("/api/evaluate", {
@@ -153,7 +171,181 @@ export function PortfolioAdvisor({
   }
 
   function handleBack() {
-    setIsConfirmed(false);
+    setError(null);
+    setSimulationError(null);
+    setExecuteError(null);
+    setStep("setup");
+  }
+
+  async function handleSimulateSelected() {
+    if (!selected || simulating) return;
+    setSimulating(true);
+    setSimulationError(null);
+    setExecuteError(null);
+    setExecutionResult(null);
+
+    try {
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          instrument: selected.instrument,
+          amount,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | SimulateOrderResponse
+        | { ok?: false; error?: string }
+        | null;
+
+      if (res.status === 401) {
+        const msg =
+          (payload && "error" in payload && payload.error) ||
+          "Tu sesión de IOL expiró. Volvé a conectar tu cuenta para simular.";
+        setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+        setSimulationError(msg);
+        if (step === "confirm") setExecuteError(msg);
+        return;
+      }
+
+      if (!res.ok || !payload || !("executionToken" in payload)) {
+        const msg =
+          (payload && "error" in payload && payload.error) ||
+          "No pudimos simular la operación en IOL. Intentá nuevamente.";
+        setSimulationError(msg);
+        if (step === "confirm") setExecuteError(msg);
+        return;
+      }
+
+      setSimulation(payload);
+      setStep("confirm");
+    } catch {
+      const msg =
+        "Error de conexión al simular en IOL. Verificá tu red e intentá otra vez.";
+      setSimulationError(msg);
+      if (step === "confirm") setExecuteError(msg);
+    } finally {
+      setSimulating(false);
+    }
+  }
+
+  async function handleExecuteOrder() {
+    if (!simulation || executing) return;
+    setExecuting(true);
+    setExecuteError(null);
+
+    try {
+      const res = await fetch("/api/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          tool: simulation.tool,
+          ticker: simulation.ticker,
+          amount: simulation.amount,
+          currency: simulation.currency,
+          executionToken: simulation.executionToken,
+          confirmed: true,
+          executionArgs: simulation.executionArgs,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | ExecuteOrderResponse
+        | { ok?: false; error?: string }
+        | null;
+
+      if (res.status === 401) {
+        setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+        setExecuteError(
+          (payload && "error" in payload && payload.error) ||
+            "Tu sesión de IOL expiró. Volvé a conectar tu cuenta.",
+        );
+        return;
+      }
+
+      if (!res.ok || !payload || !("rawResult" in payload)) {
+        setExecuteError(
+          (payload && "error" in payload && payload.error) ||
+            "No se pudo ejecutar la orden en IOL.",
+        );
+        return;
+      }
+
+      setExecutionResult(payload);
+    } catch {
+      setExecuteError(
+        "Error de conexión al enviar la orden a IOL. Revisá tu cuenta antes de reintentar.",
+      );
+    } finally {
+      setExecuting(false);
+    }
+  }
+
+  async function handleAcceptDdjj() {
+    if (!simulation?.ddjj?.acceptToken || !simulation.ddjj.acceptArgs || !selected || acceptingDdjj) {
+      return;
+    }
+    setAcceptingDdjj(true);
+    setDdjjError(null);
+    setExecuteError(null);
+
+    try {
+      const res = await fetch("/api/ddjj/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          instrument: selected.instrument,
+          amount: simulation.amount,
+          acceptToken: simulation.ddjj.acceptToken,
+          confirmed: true,
+          acceptArgs: simulation.ddjj.acceptArgs,
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as
+        | SimulateOrderResponse
+        | { ok?: false; error?: string }
+        | null;
+
+      if (res.status === 401) {
+        const msg =
+          (payload && "error" in payload && payload.error) ||
+          "Tu sesión de IOL expiró. Volvé a conectar tu cuenta.";
+        setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+        setDdjjError(msg);
+        return;
+      }
+
+      if (!res.ok || !payload || !("executionToken" in payload)) {
+        setDdjjError(
+          (payload && "error" in payload && payload.error) ||
+            "No se pudo aceptar la DDJJ en IOL.",
+        );
+        return;
+      }
+
+      setSimulation(payload);
+    } catch {
+      setDdjjError(
+        "Error de conexión al aceptar la DDJJ en IOL. Intentá nuevamente.",
+      );
+    } finally {
+      setAcceptingDdjj(false);
+    }
+  }
+
+  function handleResetFlow() {
+    setResult(null);
+    setSelectedTicker(null);
+    setSimulation(null);
+    setSimulationError(null);
+    setExecuteError(null);
+    setExecutionResult(null);
+    setDdjjError(null);
     setError(null);
     setStep("setup");
   }
@@ -338,51 +530,41 @@ export function PortfolioAdvisor({
           amount={amount}
           currency={currency}
           days={days}
-          isConfirmed={isConfirmed}
+          simulating={simulating}
+          simulationError={simulationError}
+          needsAuthReconnect={!authStatus.authenticated && authStatus.configured}
           onSelectTicker={(ticker) => {
             setSelectedTicker(ticker);
-            setIsConfirmed(false);
+            setSimulationError(null);
+            setSimulation(null);
           }}
           onBack={handleBack}
-          onAdvance={() => setIsConfirmed(true)}
+          onAdvance={handleSimulateSelected}
         />
       )}
 
-      <section
-        aria-label="Prueba rápida de /api/evaluate"
-        className="mx-auto flex w-full max-w-2xl flex-col gap-3 rounded-3xl border border-border bg-card/60 p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <p className="text-sm font-medium text-foreground">
-              Chequeo rápido de endpoint
-            </p>
-            <p className="text-xs text-muted-foreground font-mono">
-              POST /api/evaluate (1.000.000 ARS · 90d · conservative)
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="default"
-            disabled={debugLoading}
-            onClick={handleDebugEvaluate}
-          >
-            {debugLoading ? "Evaluando..." : "Evaluar"}
-          </Button>
-        </div>
+      {step === "confirm" && simulation && selected && (
+        <OrderConfirmationView
+          simulation={simulation}
+          instrument={selected.instrument}
+          days={days}
+          executing={executing}
+          executeError={executeError}
+          executionResult={executionResult}
+          acceptingDdjj={acceptingDdjj}
+          ddjjError={ddjjError}
+          onAcceptDdjj={handleAcceptDdjj}
+          onBack={() => {
+            setExecuteError(null);
+            setDdjjError(null);
+            setStep("recommendation");
+          }}
+          onResimulate={handleSimulateSelected}
+          onConfirmExecute={handleExecuteOrder}
+          onReset={handleResetFlow}
+        />
+      )}
 
-        {debugOutput !== null && (
-          <div className="rounded-2xl border border-border bg-muted/40 p-4">
-            <p className="mb-2 text-xs font-semibold text-muted-foreground">
-              Respuesta {debugStatus !== null ? `HTTP ${debugStatus}` : "de error"}
-            </p>
-            <pre className="max-h-96 overflow-auto font-mono text-xs leading-relaxed text-foreground">
-              {debugOutput}
-            </pre>
-          </div>
-        )}
-      </section>
     </>
   );
 }

@@ -32,7 +32,8 @@ export interface OAuthTransaction {
 export type ExecutionToolName =
   | "place_order"
   | "place_caucion"
-  | "subscribe_fci";
+  | "subscribe_fci"
+  | "accept_ddjj";
 
 export type McpToolPolicy = "read" | "execute" | "forbidden";
 

@@ -22,7 +22,11 @@ export function OperationSummaryCard({
 }: OperationSummaryCardProps) {
   const { instrument } = selected;
   const isCer = instrument.category === "cer";
-  const totalEstimated = amount + selected.estimatedReturnArs;
+  const costs = selected.estimatedCosts;
+  const grossGain = selected.estimatedReturnArs;
+  const totalExpenses = costs?.totalExpenses ?? 0;
+  const netGain = grossGain - totalExpenses;
+  const totalEstimated = amount + netGain;
   const returnPrefix = selected.estimatedReturnPct >= 0 ? "+" : "";
 
   return (
@@ -35,7 +39,7 @@ export function OperationSummaryCard({
         id="operation-summary-title"
         className="text-base font-semibold text-muted-foreground"
       >
-        Resumen estimado y alertas
+        Resumen estimado y comisiones
       </h2>
 
       <dl className="flex flex-col gap-2.5 text-sm">
@@ -47,6 +51,44 @@ export function OperationSummaryCard({
           label="Monto a invertir"
           value={formatCurrency(amount, currency)}
         />
+
+        {costs ? (
+          <>
+            <SummaryRow
+              label="Comisión estimada"
+              value={formatCurrency(costs.commission, currency, 2)}
+            />
+            {costs.marketFee > 0 && (
+              <SummaryRow
+                label="Derechos de mercado"
+                value={formatCurrency(costs.marketFee, currency, 2)}
+              />
+            )}
+            {costs.vat > 0 && (
+              <SummaryRow
+                label="IVA / Impuestos"
+                value={formatCurrency(costs.vat, currency, 2)}
+              />
+            )}
+            <SummaryRow
+              label="Total comisiones y gastos"
+              value={`${formatCurrency(costs.totalExpenses, currency, 2)}${
+                costs.expenseRatePct !== undefined
+                  ? ` (${formatPercent(costs.expenseRatePct)})`
+                  : ""
+              }`}
+            />
+            {costs.settlement && (
+              <SummaryRow label="Liquidación" value={costs.settlement} />
+            )}
+          </>
+        ) : (
+          <SummaryRow
+            label="Comisiones y gastos estimados"
+            value="No informado por IOL"
+          />
+        )}
+
         <SummaryRow
           label="Rendimiento estimado al plazo"
           value={`${returnPrefix}${formatPercent(selected.estimatedReturnPct * 100)}${
@@ -54,13 +96,21 @@ export function OperationSummaryCard({
           }`}
         />
         <SummaryRow
-          label="Ganancia estimada"
-          value={formatCurrency(selected.estimatedReturnArs, currency)}
+          label="Ganancia bruta estimada"
+          value={formatCurrency(grossGain, currency, 2)}
         />
+        {costs && (
+          <SummaryRow
+            label="Ganancia neta estimada"
+            value={formatCurrency(netGain, currency, 2)}
+          />
+        )}
         <div className="border-t border-border pt-2.5">
           <SummaryRow
-            label="Total estimado al plazo"
-            value={formatCurrency(totalEstimated, currency)}
+            label={
+              costs ? "Total neto estimado al plazo" : "Total estimado al plazo"
+            }
+            value={formatCurrency(totalEstimated, currency, 2)}
             highlight
           />
         </div>
@@ -80,8 +130,9 @@ export function OperationSummaryCard({
       )}
 
       <p className="text-pretty text-xs leading-relaxed text-muted-foreground">
-        Los aranceles, impuestos y costos finales de IOL se calculan en el paso
-        de simulación oficial antes de confirmar cualquier operación.
+        {costs
+          ? "Comisiones y gastos estimados por el MCP de IOL. Los importes finales se confirman en el paso siguiente antes de operar."
+          : "Los aranceles, impuestos y costos finales de IOL se calculan en el paso de simulación oficial antes de confirmar cualquier operación."}
       </p>
     </section>
   );

@@ -34,11 +34,22 @@ export interface EngineResult {
   warnings: string[];
 }
 
+export interface EstimatedCosts {
+  commission: number;          // comisión/arancel estimado del bróker
+  marketFee: number;           // derechos de mercado estimados
+  vat: number;                 // IVA / impuestos estimados
+  totalExpenses: number;       // gastos totales estimados (commission + marketFee + vat)
+  totalDebit?: number;         // monto total estimado a debitar (inversión + gastos)
+  expenseRatePct?: number;     // porcentaje de gastos sobre el monto (ej. 0.61 = 0,61%)
+  settlement?: string;         // plazo de liquidación informado (ej. "T1")
+}
+
 export interface ScoredInstrument {
   instrument: Instrument;
   estimatedReturnArs: number;     // ganancia en pesos al plazo
   estimatedReturnPct: number;     // rendimiento % al plazo
   score: number;                  // puntaje interno
+  estimatedCosts?: EstimatedCosts;
 }
 
 export interface DiscardedInstrument {

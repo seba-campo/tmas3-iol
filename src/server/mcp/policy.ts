@@ -9,16 +9,21 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "get_caucion_rates",
   "get_caucion_rate",
   "get_fci_funds",
+  "get_asset_info",
   "get_asset_quote",
+  "get_ddjj",
   "get_price_history",
   "simulate_fixed_income_by_amount",
   "validate_order",
+  "validate_caucion",
+  "validate_fci_subscription",
 ]);
 
 export const EXECUTION_TOOLS = new Set<string>([
   "place_order",
   "place_caucion",
   "subscribe_fci",
+  "accept_ddjj",
 ]);
 
 export const FORBIDDEN_TOOLS = new Set<string>([
