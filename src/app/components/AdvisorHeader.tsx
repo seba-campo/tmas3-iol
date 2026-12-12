@@ -5,7 +5,7 @@ export function AdvisorHeader() {
     <header className="reveal-up flex items-start justify-between gap-4 pb-2">
       <div className="flex flex-col gap-1.5">
         <p className="text-xs font-semibold tracking-widest text-[#00727D] uppercase dark:text-primary/80">
-          Simulador de inversiones
+          Simulador de renta fija
         </p>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Compará instrumentos según tu perfil
