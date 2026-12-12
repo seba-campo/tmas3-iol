@@ -14,7 +14,7 @@ export const DEFAULT_TERM_DAYS: TermDays = 30;
 export const MAX_TERM_DAYS = 3650;
 
 export const AMOUNT_PRESETS: Record<Currency, readonly number[]> = {
-  ARS: [500_000, 1_000_000, 2_000_000],
+  ARS: [10_000, 40_000, 100_000],
   USD: [500, 1_000, 2_000],
 };
 
