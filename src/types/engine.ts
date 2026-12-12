@@ -1,0 +1,58 @@
+// src/types/engine.ts
+
+export type RiskProfile = "conservative" | "moderate" | "aggressive";
+
+export interface EngineInput {
+  amountArs: number;              // monto en pesos
+  horizonDays: number;            // plazo en días
+  profile: RiskProfile;           // perfil de riesgo
+  instruments: Instrument[];      // datos crudos del MCP
+  assumptions: {
+    expectedMonthlyInflationPct: number;  // slider de inflación (ej: 3.5)
+  };
+}
+
+export interface Instrument {
+  ticker: string;                 // ej: "S29E7", "X29E7"
+  category: "lecap" | "cer" | "caucion" | "fci";  // lecap = curva ars-fija-soberana, cer = ars-cer-soberana
+  daysToMaturity: number;         // campo `days` del MCP
+  maturityDate: string;           // "2027-01-29"
+  tir: number;                    // DECIMAL: 0.28 = 28% efectiva anual. En CER es TIR REAL (sobre inflación)
+  tem: number;                    // decimal, efectiva mensual
+  dirtyPrice: number;             // precio por 100 nominales
+  finalAmount: number;            // lo que paga al vencimiento por ese precio
+  modifiedDuration: number;
+  liquidityArs: number;           // campo `cash` del MCP: monto operado en pesos
+  trades: number;                 // cantidad de operaciones del día
+  currency: "ARS" | "USD";
+  minAmount?: number;             // solo caución
+}
+
+export interface EngineResult {
+  recommended: ScoredInstrument;
+  alternatives: ScoredInstrument[];
+  discarded: DiscardedInstrument[];
+  inflationBreakeven?: number;    // inflación mensual a la que conviene CER
+  warnings: string[];
+}
+
+export interface ScoredInstrument {
+  instrument: Instrument;
+  estimatedReturnArs: number;     // ganancia en pesos al plazo
+  estimatedReturnPct: number;     // rendimiento % al plazo
+  score: number;                  // puntaje interno
+}
+
+export interface DiscardedInstrument {
+  instrument: Instrument;
+  reasons: RejectionReason[];
+}
+
+export type RejectionReason =
+  | "DURATION_EXCEEDS_HORIZON"    // vence después del plazo
+  | "BELOW_MIN_AMOUNT"            // monto mínimo no alcanza
+  | "WRONG_CURRENCY"              // moneda no compatible
+  | "RISK_TOO_HIGH"               // no va con el perfil
+  | "LOW_LIQUIDITY"               // poca liquidez
+  | "NEGATIVE_REAL_RETURN"        // pierde contra inflación
+  | "INVALID_QUOTE";              // el MCP no pudo valuarlo (state "invalid")
