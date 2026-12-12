@@ -65,6 +65,9 @@ export function evaluate(input: EngineInput): EngineResult {
     instrument,
     estimate: calculateReturn(instrument, input),
   }));
+  const warningsByInstrument = new Map<Instrument, string[]>(
+    estimates.map(({ instrument, estimate }) => [instrument, estimate.warnings]),
+  );
 
   // 3. Scoring (0-100), normalizado contra el mejor rendimiento del grupo
   const bestReturnPct = Math.max(0, ...estimates.map((e) => e.estimate.returnPct));
@@ -93,15 +96,24 @@ export function evaluate(input: EngineInput): EngineResult {
   );
 
   // 5. Break-even LECAP vs CER (solo ARS) y warnings
-  const inflationBreakeven = calculateBreakeven(input.instruments);
+  const inflationBreakeven =
+    input.currency === "ARS" ? calculateBreakeven(input.instruments) : undefined;
   const warnings: string[] = [];
-  // TODO: juntar los warnings por instrumento (prefijo "<TICKER>: ...") de calculateReturn
-  //       para recommended + alternatives.
-  // TODO: si inflationBreakeven !== undefined, comparar con
-  //       input.assumptions.expectedMonthlyInflationPct para destacar CER o LECAP, y agregar
-  //       el warning "Rendimiento real podría ser negativo con inflación alta" a las LECAP
-  //       cuando breakeven < inflación esperada.
-  // TODO: agregar el disclaimer "El CER tiene rezago de 1-2 meses respecto al IPC publicado".
+  const shown = [recommended, ...alternatives];
+  for (const s of shown) {
+    for (const w of warningsByInstrument.get(s.instrument) ?? []) {
+      warnings.push(`${s.instrument.ticker}: ${w}`);
+    }
+  }
+  // El break-even es solo informativo: no hay expectativa de inflación del usuario contra qué compararlo.
+  if (inflationBreakeven !== undefined) {
+    warnings.push(
+      `Si la inflación mensual supera ${inflationBreakeven.toFixed(2)}%, el bono CER rinde más que la LECAP comparable`,
+    );
+  }
+  if (shown.some((s) => s.instrument.category === "cer")) {
+    warnings.push("El CER tiene rezago de 1-2 meses respecto al IPC publicado");
+  }
 
   return { recommended, alternatives, discarded, inflationBreakeven, warnings };
 }
@@ -126,6 +138,16 @@ export function filterInstruments(input: EngineInput): FilterResult {
   return { eligible, discarded };
 }
 
+/** tir / dirtyPrice finitos (y > 0 el precio); finalAmount, si existe, finito y > 0. */
+function hasValidQuote(i: Instrument): boolean {
+  return (
+    Number.isFinite(i.tir) &&
+    Number.isFinite(i.dirtyPrice) &&
+    i.dirtyPrice > 0 &&
+    (i.finalAmount === null || (Number.isFinite(i.finalAmount) && i.finalAmount > 0))
+  );
+}
+
 /**
  * Devuelve todos los motivos de descarte de un instrumento ([] si pasa los filtros).
  */
@@ -135,22 +157,32 @@ export function getRejectionReasons(
 ): RejectionReason[] {
   const reasons: RejectionReason[] = [];
 
-  // TODO INVALID_QUOTE: tir / dirtyPrice / finalAmount no finitos (NaN, null normalizado, <= 0)
-  //   o cotización "invalid" / "shown" sin TIR (el mapper de server/mcp ya debería haberla
-  //   descartado o marcado).
-  // TODO WRONG_CURRENCY: instrument.currency !== "ARS" (hoy el input solo trae amountArs).
-  // TODO BELOW_MIN_AMOUNT: input.amountArs < (instrument.minAmount ?? DEFAULT_CAUCION_MIN_AMOUNT[currency])
-  //   cuando category === "caucion".
-  // TODO DURATION_EXCEEDS_HORIZON:
-  //   conservative → daysToMaturity > horizonDays
-  //   moderate     → daysToMaturity > horizonDays * MODERATE_HORIZON_FACTOR
-  //   aggressive   → nunca se descarta por duración
-  // TODO LOW_LIQUIDITY: instrument.trades < MIN_TRADES
-  // TODO NEGATIVE_REAL_RETURN: category === "cer" && tir < 0 && profile === "conservative"
-  // TODO RISK_TOO_HIGH: hoy la spec no define reglas por perfil más allá de la duración.
+  const { category } = instrument;
+  const isBond = category === "lecap" || category === "cer" || category === "bond_usd";
 
-  void instrument;
-  void input;
+  if (!hasValidQuote(instrument)) reasons.push("INVALID_QUOTE");
+  if (instrument.currency !== input.currency) reasons.push("WRONG_CURRENCY");
+  if (category === "caucion") {
+    const min = instrument.minAmount ?? DEFAULT_CAUCION_MIN_AMOUNT[instrument.currency];
+    if (input.amountArs < min) reasons.push("BELOW_MIN_AMOUNT");
+  }
+  // FCI no tiene vencimiento (rescate a demanda): no aplica el filtro de duración.
+  if (category !== "fci") {
+    const maxDays =
+      input.profile === "conservative"
+        ? input.horizonDays
+        : input.profile === "moderate"
+          ? input.horizonDays * MODERATE_HORIZON_FACTOR
+          : Infinity;
+    if (instrument.daysToMaturity > maxDays) reasons.push("DURATION_EXCEEDS_HORIZON");
+  }
+  // Caución y FCI no tienen `trades`/`cash` en el MCP: la regla de liquidez es solo para bonos.
+  if (isBond && instrument.trades < MIN_TRADES) reasons.push("LOW_LIQUIDITY");
+  if (category === "cer" && instrument.tir < 0 && input.profile === "conservative") {
+    reasons.push("NEGATIVE_REAL_RETURN");
+  }
+  // RISK_TOO_HIGH: la spec no define reglas por perfil más allá de la duración.
+
   return reasons;
 }
 
@@ -168,33 +200,81 @@ export function calculateReturn(
   const leftoverDays = input.horizonDays - instrument.daysToMaturity;
   const warnings: string[] = [];
 
-  // TODO por categoría:
-  //   caucion → returnPct = tir * daysToMaturity / 365  (tir = rate/100, ya normalizada).
-  //             Si horizonDays > 3: "Caución requiere renovación diaria".
-  //   fci     → returnPct = (1 + tem) ^ (horizonDays / 30) - 1  (tem = tem30d).
-  //             Warning: "Rendimiento pasado, no garantizado".
-  //   lecap   → vence dentro del horizonte: returnPct = finalAmount / dirtyPrice - 1.
-  //   cer     → igual que lecap pero la tir/tem es REAL: sumar la inflación del slider
-  //             (docs/reglas-motor.md §8, punto 9).
-  // TODO vence después del horizonte (moderado/agresivo):
-  //   P_H = finalAmount / (1 + tir) ^ ((daysToMaturity - horizonDays) / 365)
-  //   returnPct = P_H / dirtyPrice - 1
-  //   Warnings: "Requiere venta anticipada - riesgo de precio" y
-  //             "Rendimiento estimado - requiere venta anticipada".
-  // TODO si leftoverDays > 0: escenario con reinversión en caución a 1 día
-  //   (tasa tomada de input.instruments, nunca hardcodeada):
-  //   returnPct + (1 + returnPct) * tasaCaucion1d * leftoverDays / 365
-  //   Si leftoverDays > LEFTOVER_DAYS_THRESHOLD: "Requiere reinversión de días sobrantes".
-  // TODO trades < LOW_LIQUIDITY_WARNING_TRADES: "Baja liquidez: pocas operaciones diarias".
+  const { category, daysToMaturity: days } = instrument;
+  const h = input.horizonDays;
+  let returnPct: number;
+  let requiresReinvestmentScenario = false;
 
-  const returnPct = 0; // TODO
-  return {
+  if (category === "caucion") {
+    returnPct = (instrument.tir * days) / 365;
+    if (h > 3) warnings.push("Caución requiere renovación diaria");
+  } else if (category === "fci") {
+    returnPct = Math.pow(1 + instrument.tem, h / 30) - 1;
+    warnings.push("Rendimiento pasado, no garantizado");
+  } else {
+    // Bonos (lecap / cer / bond_usd). Sin finalAmount (bonos con cupones) se proyecta con TIR constante.
+    let growth: number; // 1 + rendimiento (real en CER) hasta el horizonte o hasta el vencimiento
+    if (days <= h) {
+      growth =
+        instrument.finalAmount !== null
+          ? instrument.finalAmount / instrument.dirtyPrice
+          : Math.pow(1 + instrument.tir, days / 365);
+      requiresReinvestmentScenario = true;
+    } else {
+      // Vence después: se vende en el horizonte asumiendo TIR constante.
+      const exitPrice =
+        instrument.finalAmount !== null
+          ? instrument.finalAmount / Math.pow(1 + instrument.tir, (days - h) / 365)
+          : instrument.dirtyPrice * Math.pow(1 + instrument.tir, h / 365);
+      growth = exitPrice / instrument.dirtyPrice;
+      warnings.push("Requiere venta anticipada - riesgo de precio");
+      warnings.push("Rendimiento estimado - requiere venta anticipada");
+    }
+    // En CER la tir/tem es REAL (sobre inflación) y no hay expectativa de inflación para pasarla a
+    // nominal: el rendimiento queda en términos reales y no es comparable 1 a 1 con una LECAP.
+    if (category === "cer") warnings.push("Rendimiento real: no incluye la inflación (CER)");
+    returnPct = growth - 1;
+  }
+
+  const estimate: ReturnEstimate = {
     returnPct,
     returnArs: input.amountArs * returnPct,
     leftoverDays,
     requiresEarlySale: leftoverDays < 0,
     warnings,
   };
+
+  // Escenario con reinversión de los días sobrantes en caución a 1 día (tasa tomada del input).
+  if (requiresReinvestmentScenario && leftoverDays > 0) {
+    const rate1d = caucion1dRate(input);
+    if (rate1d !== undefined) {
+      const withReinv = returnPct + (1 + returnPct) * rate1d * (leftoverDays / 365);
+      estimate.returnPctWithReinvestment = withReinv;
+      estimate.returnArsWithReinvestment = input.amountArs * withReinv;
+    }
+    if (leftoverDays > LEFTOVER_DAYS_THRESHOLD) warnings.push("Requiere reinversión de días sobrantes");
+  }
+
+  if (
+    (category === "lecap" || category === "cer" || category === "bond_usd") &&
+    instrument.trades < LOW_LIQUIDITY_WARNING_TRADES
+  ) {
+    warnings.push("Baja liquidez: pocas operaciones diarias");
+  }
+
+  return estimate;
+}
+
+/** Tasa (decimal anual) de la caución a 1 día de la moneda del input, si el MCP la informó. */
+function caucion1dRate(input: EngineInput): number | undefined {
+  const c = input.instruments.find(
+    (i) =>
+      i.category === "caucion" &&
+      i.daysToMaturity === 1 &&
+      i.currency === input.currency &&
+      Number.isFinite(i.tir),
+  );
+  return c?.tir;
 }
 
 // ---------------------------------------------------------------------------
@@ -209,19 +289,25 @@ export function scoreInstrument(
   estimate: ReturnEstimate,
   ctx: ScoringContext,
 ): number {
-  // TODO base (0-50): 50 * max(estimate.returnPct, 0) / ctx.bestReturnPct
-  //   (si bestReturnPct <= 0, base = 0).
-  // TODO liquidez: ratio = ctx.amountArs / instrument.liquidityArs
-  //   <= 5% → +25, <= 15% → +15, > 15% → +5 (liquidityArs <= 0 → +5).
-  // TODO horizonte:
-  //   vence exacto o justo antes (0 <= leftoverDays <= LEFTOVER_DAYS_THRESHOLD) → +25
-  //   sobran muchos días (leftoverDays > LEFTOVER_DAYS_THRESHOLD)               → +15
-  //   vence después (leftoverDays < 0)                                          → +10
+  const base = ctx.bestReturnPct > 0 ? (50 * Math.max(estimate.returnPct, 0)) / ctx.bestReturnPct : 0;
 
-  void instrument;
-  void estimate;
-  void ctx;
-  return 0;
+  // Caución y FCI son de rescate a demanda y el MCP no informa su liquidez: se tratan como la mejor.
+  const onDemand = instrument.category === "caucion" || instrument.category === "fci";
+  let liquidity = 5;
+  if (onDemand) {
+    liquidity = 25;
+  } else if (instrument.liquidityArs > 0) {
+    const ratio = ctx.amountArs / instrument.liquidityArs;
+    liquidity = ratio <= 0.05 ? 25 : ratio <= 0.15 ? 15 : 5;
+  }
+
+  let horizon: number;
+  if (instrument.category === "fci") horizon = 25; // sin vencimiento: se ajusta a cualquier plazo
+  else if (estimate.leftoverDays < 0) horizon = 10;
+  else if (estimate.leftoverDays <= LEFTOVER_DAYS_THRESHOLD) horizon = 25;
+  else horizon = 15;
+
+  return Math.min(100, Math.max(0, base + liquidity + horizon));
 }
 
 // ---------------------------------------------------------------------------
@@ -233,11 +319,24 @@ export function scoreInstrument(
  * Devuelve undefined si no hay una LECAP y un CER comparables en el input.
  */
 export function calculateBreakeven(instruments: Instrument[]): number | undefined {
-  // TODO: elegir el par comparable (mismo vencimiento aprox.) entre category "lecap" y "cer"
-  //   con currency "ARS", válidos y con liquidez suficiente.
-  // TODO: breakEvenMensual = (1 + tem_lecap) / (1 + tem_real_cer) - 1, devolver * 100.
-  //   Ej. real: S29E7 (TEM 2,08%) vs X29E7 (TEM real 0,12%) → ~1,96.
+  const valid = (i: Instrument) =>
+    i.currency === "ARS" &&
+    Number.isFinite(i.tem) &&
+    Number.isFinite(i.tir) &&
+    i.trades >= MIN_TRADES &&
+    i.daysToMaturity > 0;
+  const lecaps = instruments.filter((i) => i.category === "lecap" && valid(i));
+  const cers = instruments.filter((i) => i.category === "cer" && valid(i));
 
-  void instruments;
-  return undefined;
+  // Par con vencimientos más cercanos; a igualdad, el más líquido.
+  let best: { lecap: Instrument; cer: Instrument; gap: number; liq: number } | undefined;
+  for (const lecap of lecaps) {
+    for (const cer of cers) {
+      const gap = Math.abs(lecap.daysToMaturity - cer.daysToMaturity);
+      const liq = Math.min(lecap.liquidityArs, cer.liquidityArs);
+      if (!best || gap < best.gap || (gap === best.gap && liq > best.liq)) best = { lecap, cer, gap, liq };
+    }
+  }
+  if (!best) return undefined;
+  return ((1 + best.lecap.tem) / (1 + best.cer.tem) - 1) * 100;
 }

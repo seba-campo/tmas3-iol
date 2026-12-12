@@ -5,7 +5,7 @@ Especificación del motor de recomendación (`src/server/engine/`). El motor es 
 Convenciones:
 
 - Todas las tasas internas son **decimales** (`0.28` = 28%). La caución viene del MCP en porcentaje (`27.2`) y se normaliza a decimal antes de entrar al motor.
-- El slider de inflación (`expectedMonthlyInflationPct`) está en **porcentaje** (`3.5` = 3,5% mensual).
+- No hay slider de inflación en el MVP: `EngineInput` no tiene `assumptions`. El único dato de inflación es `inflationBreakeven`, en **porcentaje** mensual (`1.96` = 1,96%), solo informativo.
 - Ningún dato de mercado se escribe a mano en el código: todo sale de `EngineInput.instruments`.
 
 ---
@@ -100,9 +100,8 @@ Si `horizonDays > 3`: advertencia *"Caución disponible solo 1-3 días, requiere
 breakEvenMensual = (1 + tem_lecap) / (1 + tem_real_cer) - 1
 ```
 
-- Si la inflación esperada del slider **>** `breakEvenMensual` → gana CER → destacar CER.
-- Si **<** → gana LECAP → destacar LECAP.
-- Mostrar el break-even al usuario: *"Si la inflación mensual supera X%, el bono CER rinde más"*.
+- Es un dato **informativo**: no se compara con ninguna expectativa del usuario.
+- Se muestra como warning: *"Si la inflación mensual supera X%, el bono CER rinde más que la LECAP comparable"*.
 
 Disclaimer: *"El CER tiene rezago de 1-2 meses respecto al IPC publicado"*.
 
@@ -140,7 +139,7 @@ Semáforo:
 | "Requiere venta anticipada - riesgo de precio" | vence después del horizonte |
 | "Rendimiento pasado, no garantizado" | FCI |
 | "Caución requiere renovación diaria" | `horizonDays > 3` y es caución |
-| "Rendimiento real podría ser negativo con inflación alta" | LECAP cuando `breakeven < inflación esperada` |
+| "Rendimiento real: no incluye la inflación (CER)" | bono CER (su TIR es real) |
 | "Requiere reinversión de días sobrantes" | vence antes del horizonte con gap > 5 días |
 
 ---
@@ -175,8 +174,8 @@ Cosas que la spec no cierra o que el contrato actual de `src/types/engine.ts` no
 
 ### Decisiones de interpretación
 
-8. **Unidad de `inflationBreakeven`.** **(asumido)** porcentaje mensual (ej. `1.96`), para compararlo directo con el slider.
-9. **Rendimiento nominal de un CER.** La `tir`/`tem` del CER es **real**; para compararlo con una LECAP hay que sumarle la inflación del slider: `(1 + retornoReal) * (1 + inflMensual) ^ (días / 30) - 1`. La spec no da esta fórmula explícita; está inferida de `AGENTS.md` ("sumarle la inflación esperada") y hay que validarla.
+8. **Unidad de `inflationBreakeven`.** **(asumido)** porcentaje mensual (ej. `1.96`), para mostrarlo tal cual.
+9. **Rendimiento de un CER.** La `tir`/`tem` del CER es **real**. Sin slider de inflación **(asumido)** el motor reporta el rendimiento real (sin sumar inflación) y avisa con un warning. Consecuencia: en el ranking el CER queda por debajo de una LECAP salvo que su rendimiento real sea alto; el break-even informa a partir de qué inflación se invierte.
 10. **Tasa de caución a 1 día** (para el escenario con reinversión). **(asumido)** se toma de los instrumentos `category === "caucion"` con `daysToMaturity === 1` presentes en el input, nunca hardcodeada. Si no hay, no se calcula el escenario con reinversión.
 11. **"Vence justo antes"** en el scoring de horizonte. **(asumido)** gap `<= 5` días (mismo umbral que el warning de reinversión); gap `> 5` es "sobran muchos días".
 12. **Ratio de liquidez.** **(asumido)** `ticket = amountArs`, `cash = liquidityArs`. Si `liquidityArs <= 0` se usa el tramo `> 15%` (+5).
