@@ -57,15 +57,15 @@ export function OrderConfirmationView({
     return (
       <section
         aria-labelledby="order-executed-title"
-        className="reveal-up mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-8"
+        className="reveal-up mx-auto flex w-full flex-col gap-5 rounded-xl border border-border bg-card p-5"
       >
-        <div className="flex flex-col gap-2">
-          <span className="w-fit rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent">
+        <div className="flex flex-col gap-1.5">
+          <span className="w-fit rounded-md bg-success px-2 py-0.5 text-[11px] font-semibold text-white">
             Orden enviada a IOL
           </span>
           <h2
             id="order-executed-title"
-            className="text-2xl font-semibold text-balance"
+            className="text-xl font-semibold tracking-tight"
           >
             Operación procesada para {executionResult.ticker}
           </h2>
@@ -75,7 +75,7 @@ export function OrderConfirmationView({
           </p>
         </div>
 
-        <dl className="flex flex-col gap-2.5 rounded-2xl bg-muted/40 p-4 text-sm">
+        <dl className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3.5 text-sm">
           <TicketRow label="Instrumento" value={executionResult.ticker} />
           <TicketRow label="Herramienta MCP" value={executionResult.tool} />
           {executionResult.orderId && (
@@ -94,8 +94,8 @@ export function OrderConfirmationView({
         </dl>
 
         {executionResult.confirmationUrl && (
-          <div className="rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm">
-            <p className="font-semibold text-accent">
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-sm">
+            <p className="font-semibold text-primary">
               IOL generó un enlace de confirmación operativa
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -108,7 +108,7 @@ export function OrderConfirmationView({
               rel="noopener noreferrer"
               className={cn(
                 buttonVariants({ variant: "default", size: "default" }),
-                "mt-3",
+                "mt-2.5",
               )}
             >
               Abrir confirmación en IOL
@@ -116,8 +116,8 @@ export function OrderConfirmationView({
           </div>
         )}
 
-        <details className="rounded-2xl border border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-          <summary className="cursor-pointer font-medium text-foreground select-none">
+        <details className="rounded-lg border border-border p-3.5 text-xs text-muted-foreground">
+          <summary className="cursor-pointer text-xs font-medium text-foreground select-none">
             Ver respuesta completa de IOL
           </summary>
           <pre className="mt-3 max-h-72 overflow-auto font-mono text-xs leading-relaxed text-foreground">
@@ -133,26 +133,26 @@ export function OrderConfirmationView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-accent">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <p className="text-xs font-medium tracking-wide text-primary uppercase">
           Simulación oficial de IOL · {days} días
         </p>
-        <h2 className="text-balance text-2xl font-semibold sm:text-3xl">
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Revisá y confirmá tu orden de {simulation.ticker}
         </h2>
       </header>
 
       <section
         aria-labelledby="simulation-ticket-title"
-        className="reveal-up flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-6"
+        className="reveal-up flex flex-col gap-4 rounded-xl border border-border bg-card p-5"
         style={cssVars({ "--delay": "80ms" })}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5">
             <h3
               id="simulation-ticket-title"
-              className="text-lg font-semibold"
+              className="text-base font-semibold"
             >
               Ticket pre-operación
             </h3>
@@ -161,12 +161,12 @@ export function OrderConfirmationView({
               {CATEGORY_LABELS[instrument.category]}
             </p>
           </div>
-          <span className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-mono text-muted-foreground">
+          <span className="rounded-md border border-border px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
             {simulation.tool}
           </span>
         </div>
 
-        <dl className="flex flex-col gap-2.5 rounded-2xl bg-muted/40 p-4 text-sm">
+        <dl className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3.5 text-sm">
           <TicketRow
             label="Instrumento"
             value={`${simulation.ticker} (${CATEGORY_LABELS[instrument.category]})`}
@@ -209,7 +209,7 @@ export function OrderConfirmationView({
             <TicketRow label="Liquidación" value={summary.settlement} />
           )}
           {summary.totalCost !== undefined && (
-            <div className="border-t border-border pt-2.5">
+            <div className="border-t border-border pt-2">
               <TicketRow
                 label="Total estimado"
                 value={formatCurrency(summary.totalCost, currency, 2)}
@@ -219,7 +219,7 @@ export function OrderConfirmationView({
           )}
         </dl>
 
-        <div className="rounded-2xl border border-border bg-muted/20 p-4 text-xs">
+        <div className="rounded-lg border border-border p-3.5 text-xs">
           <p className="font-semibold text-foreground">
             Parámetros de la orden a enviar
           </p>
@@ -230,8 +230,8 @@ export function OrderConfirmationView({
 
         {(simulation.rawSimulation !== undefined ||
           simulation.rawValidation !== undefined) && (
-          <details className="rounded-2xl border border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-            <summary className="cursor-pointer font-medium text-foreground select-none">
+          <details className="rounded-lg border border-border p-3.5 text-xs text-muted-foreground">
+            <summary className="cursor-pointer text-xs font-medium text-foreground select-none">
               Ver respuesta completa de simulación/validación de IOL
             </summary>
             <pre className="mt-3 max-h-72 overflow-auto font-mono text-xs leading-relaxed text-foreground">
@@ -248,18 +248,18 @@ export function OrderConfirmationView({
         )}
 
         {ddjj?.required ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-100">
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm text-amber-700 dark:text-amber-300">
             <div className="flex flex-col gap-1">
-              <p className="font-semibold text-amber-200">
+              <p className="font-semibold">
                 Reglamento del Fondo / Declaración Jurada requerida
               </p>
               {ddjj.message && (
-                <p className="text-xs leading-relaxed text-amber-100/90">
+                <p className="text-xs leading-relaxed opacity-90">
                   {ddjj.message}
                 </p>
               )}
               {ddjj.text && ddjj.text !== ddjj.message && (
-                <p className="text-xs leading-relaxed text-amber-100/80">
+                <p className="text-xs leading-relaxed opacity-80">
                   {ddjj.text}
                 </p>
               )}
@@ -279,7 +279,7 @@ export function OrderConfirmationView({
             )}
 
             {ddjj.rawDdjj !== undefined && (
-              <details className="rounded-xl border border-amber-400/30 bg-background/40 p-3 text-xs text-muted-foreground">
+              <details className="rounded-lg border border-amber-500/20 bg-background/40 p-3 text-xs text-muted-foreground">
                 <summary className="cursor-pointer font-medium text-foreground select-none">
                   Ver detalle completo de la DDJJ
                 </summary>
@@ -295,7 +295,7 @@ export function OrderConfirmationView({
                 checked={ddjjAccepted}
                 onChange={(e) => setDdjjAccepted(e.target.checked)}
                 disabled={acceptingDdjj}
-                className="mt-0.5 size-4 accent-accent"
+                className="mt-0.5 size-4 accent-primary"
               />
               <span className="leading-relaxed text-foreground">
                 Leí y acepto el Reglamento del Fondo / Declaración Jurada
@@ -332,7 +332,7 @@ export function OrderConfirmationView({
           summary.validationMessage && (
             <div
               role="alert"
-              className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive"
+              className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive"
             >
               Validación de IOL rechazada: {summary.validationMessage}
             </div>
@@ -340,11 +340,11 @@ export function OrderConfirmationView({
         )}
 
         {summary.warnings.length > 0 && (
-          <div className="rounded-2xl border border-border bg-muted/30 p-4">
+          <div className="rounded-lg border border-border p-3.5">
             <p className="text-xs font-semibold text-foreground">
               Observaciones de la simulación
             </p>
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
               {summary.warnings.map((w, idx) => (
                 <li key={`${idx}-${w}`}>{w}</li>
               ))}
@@ -355,15 +355,15 @@ export function OrderConfirmationView({
         {!simulation.executionToolAvailable && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200"
+            className="flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm text-amber-700 dark:text-amber-300"
           >
             <p>
               Tu sesión actual de IOL no expone la herramienta operativa{" "}
-              <code className="font-mono">{simulation.tool}</code> (por ejemplo,
+              <code className="font-mono text-xs">{simulation.tool}</code> (por ejemplo,
               si vinculaste la cuenta en modo &quot;Solo lectura&quot; o
               &quot;Confirmar operaciones&quot;).
             </p>
-            <p className="text-xs text-amber-200/80 font-mono">
+            <p className="font-mono text-xs opacity-80">
               Herramientas habilitadas en esta sesión:{" "}
               {simulation.availableTools.length > 0
                 ? simulation.availableTools.join(", ")
@@ -390,13 +390,13 @@ export function OrderConfirmationView({
           </div>
         )}
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4 text-sm">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3.5 text-sm">
           <input
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}
             disabled={executing}
-            className="mt-0.5 size-4 accent-accent"
+            className="mt-0.5 size-4 accent-primary"
           />
           <span className="leading-relaxed text-foreground">
             Confirmo que revisé la simulación oficial y autorizo enviar esta
@@ -407,7 +407,7 @@ export function OrderConfirmationView({
         {executeError && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive"
           >
             <p>{executeError}</p>
             <div>
@@ -424,7 +424,7 @@ export function OrderConfirmationView({
         )}
       </section>
 
-      <footer className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
+      <footer className="flex flex-col-reverse gap-2.5 border-t border-border pt-5 sm:flex-row sm:justify-between">
         <Button
           type="button"
           variant="outline"
@@ -465,7 +465,7 @@ function TicketRow({
       <dt className="text-muted-foreground">{label}</dt>
       <dd
         className={`text-right font-semibold tabular-nums ${
-          highlight ? "text-accent" : "text-foreground"
+          highlight ? "text-primary" : "text-foreground"
         }`}
       >
         {value}

@@ -15,8 +15,8 @@ import type { EngineResult } from "@/types/engine";
 const ALTERNATIVES_LIMIT = 3;
 
 const SEGMENT_COLORS = [
-  "bg-chart-2",
   "bg-chart-1",
+  "bg-chart-2",
   "bg-chart-3",
   "bg-chart-4",
   "bg-chart-5",
@@ -47,27 +47,27 @@ export function CandidateBreakdown({
   return (
     <section
       aria-labelledby="candidates-title"
-      className="reveal-up flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6"
+      className="reveal-up flex flex-col gap-5 rounded-xl border border-border bg-card p-5"
       style={cssVars({ "--delay": "160ms" })}
     >
       <header className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-muted-foreground">Evaluación del motor</p>
-          <h2 id="candidates-title" className="text-xl font-semibold">
+        <div className="flex flex-col gap-0.5">
+          <p className="text-xs text-muted-foreground">Evaluación del motor</p>
+          <h2 id="candidates-title" className="text-lg font-semibold">
             {candidates.length === 1
               ? "1 opción viable"
               : `${candidates.length} opciones viables`}
           </h2>
         </div>
         <div className="flex flex-col items-end">
-          <span className="text-xs text-muted-foreground">Capital</span>
-          <span className="text-lg font-semibold tabular-nums">
+          <span className="text-[11px] text-muted-foreground">Capital</span>
+          <span className="text-base font-semibold tabular-nums">
             {formatCurrency(amount, currency)}
           </span>
         </div>
       </header>
 
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
         {visibleCandidates.map((item, index) => {
           const isRecommended = index === 0;
           const isSelected = item.instrument.ticker === selectedTicker;
@@ -84,41 +84,41 @@ export function CandidateBreakdown({
             <li
               key={item.instrument.ticker}
               className="reveal-up"
-              style={cssVars({ "--delay": `${240 + index * 70}ms` })}
+              style={cssVars({ "--delay": `${200 + index * 60}ms` })}
             >
               <button
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectTicker(item.instrument.ticker)}
                 className={cn(
-                  "flex w-full cursor-pointer flex-col gap-2.5 rounded-2xl border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   isSelected
-                    ? "border-accent bg-accent/10"
-                    : "border-border bg-muted/30 hover:bg-muted/50",
+                    ? "border-primary/40 bg-primary/5"
+                    : "border-border bg-transparent hover:border-primary/20",
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className={`size-2.5 shrink-0 rounded-full ${colorClass}`}
+                      className={`size-2 shrink-0 rounded-full ${colorClass}`}
                     />
                     <div className="flex min-w-0 flex-col gap-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-semibold">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold">
                           {item.instrument.ticker}
                         </span>
                         <span
                           className={
                             isRecommended
-                              ? "rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent"
-                              : "rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
+                              ? "rounded-md bg-success px-1.5 py-px text-[10px] font-semibold text-white"
+                              : "rounded-md bg-secondary px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
                           }
                         >
                           {isRecommended ? "Recomendado" : "Alternativa"}
                         </span>
                       </div>
-                      <p className="truncate text-xs text-muted-foreground">
+                      <p className="truncate text-[11px] text-muted-foreground">
                         {CATEGORY_LABELS[item.instrument.category]} ·{" "}
                         {maturityLabel}
                         {item.estimatedCosts !== undefined &&
@@ -132,11 +132,11 @@ export function CandidateBreakdown({
                   </div>
 
                   <div className="flex shrink-0 flex-col items-end tabular-nums">
-                    <span className="font-semibold">
+                    <span className="text-sm font-semibold">
                       {returnPrefix}
                       {formatPercent(item.estimatedReturnPct * 100)}
                     </span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       {gainPrefix}
                       {formatCurrency(item.estimatedReturnArs, currency)} ·{" "}
                       {Math.round(item.score)}/100
@@ -144,12 +144,12 @@ export function CandidateBreakdown({
                   </div>
                 </div>
 
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-0.5 overflow-hidden rounded-full bg-muted">
                   <div
                     className={`bar-grow h-full rounded-full ${colorClass}`}
                     style={{
                       width: `${barWidth}%`,
-                      ...cssVars({ "--delay": `${300 + index * 70}ms` }),
+                      ...cssVars({ "--delay": `${260 + index * 60}ms` }),
                     }}
                   />
                 </div>
@@ -164,24 +164,24 @@ export function CandidateBreakdown({
           type="button"
           aria-expanded={showAll}
           onClick={() => setShowAll((prev) => !prev)}
-          className="w-full cursor-pointer rounded-2xl border border-border bg-muted/30 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="w-full cursor-pointer rounded-lg border border-border bg-transparent px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {showAll ? "Ver menos alternativas" : "Ver más alternativas"}
         </button>
       )}
 
       {result.discarded.length > 0 && (
-        <details className="rounded-2xl border border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-          <summary className="cursor-pointer font-medium text-foreground select-none">
+        <details className="rounded-lg border border-border p-3.5 text-xs text-muted-foreground">
+          <summary className="cursor-pointer text-xs font-medium text-foreground select-none">
             {result.discarded.length === 1
-              ? "Ver 1 instrumento descartado"
-              : `Ver ${result.discarded.length} instrumentos descartados`}
+              ? "1 instrumento descartado"
+              : `${result.discarded.length} instrumentos descartados`}
           </summary>
-          <ul className="mt-3 flex flex-col gap-2.5 border-t border-border pt-3">
+          <ul className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
             {result.discarded.map((item) => (
               <li
                 key={item.instrument.ticker}
-                className="flex flex-col gap-1.5"
+                className="flex flex-col gap-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-foreground">
@@ -189,11 +189,11 @@ export function CandidateBreakdown({
                   </span>
                   <span>{CATEGORY_LABELS[item.instrument.category]}</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {item.reasons.map((reason) => (
                     <span
                       key={reason}
-                      className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive"
+                      className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive"
                     >
                       {REJECTION_REASON_LABELS[reason]}
                     </span>

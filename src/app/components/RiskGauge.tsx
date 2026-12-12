@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { cssVars } from "@/app/lib/utils";
 
-const RING_RADIUS = 52;
+const RING_RADIUS = 44;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 interface RiskGaugeProps {
@@ -16,27 +16,27 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
     maxScore >= 10 ? Math.round(score).toString() : score.toFixed(1);
 
   return (
-    <div className="relative size-36 shrink-0">
+    <div className="relative size-20 shrink-0">
       <svg
-        viewBox="0 0 120 120"
+        viewBox="0 0 100 100"
         className="size-full -rotate-90"
         role="img"
-        aria-label={`Puntaje del motor ${displayScore} sobre ${maxScore}`}
+        aria-label={`Puntaje ${displayScore} de ${maxScore}`}
       >
         <circle
-          cx="60"
-          cy="60"
+          cx="50"
+          cy="50"
           r={RING_RADIUS}
           fill="none"
-          strokeWidth="10"
+          strokeWidth="3"
           className="stroke-muted"
         />
         <circle
-          cx="60"
-          cy="60"
+          cx="50"
+          cy="50"
           r={RING_RADIUS}
           fill="none"
-          strokeWidth="10"
+          strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray={RING_CIRCUMFERENCE}
           strokeDashoffset={offset}
@@ -49,10 +49,10 @@ export function RiskGauge({ score, maxScore = 100 }: RiskGaugeProps) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-semibold tabular-nums">
+        <span className="text-xl font-semibold tabular-nums text-foreground">
           {displayScore}
         </span>
-        <span className="text-xs text-muted-foreground">de {maxScore}</span>
+        <span className="text-[10px] text-muted-foreground">/{maxScore}</span>
       </div>
     </div>
   );
