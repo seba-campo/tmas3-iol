@@ -13,6 +13,7 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "get_price_history",
   "simulate_fixed_income_by_amount",
   "validate_order",
+  "validate_fci_subscription",
 ]);
 
 export const EXECUTION_TOOLS = new Set<string>([
