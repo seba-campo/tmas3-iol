@@ -129,7 +129,35 @@ type RejectionReason =
 - **Liquidez:** usar `cash` y `trades`. Ej: T15E7 opera ~$22.000 millones por día, TX28 ~$300 millones.
 - **Break-even de inflación (ejemplo real):** LECAP S29E7 (TEM 2,08%) vs CER X29E7 (TEM real 0,12%). El CER gana si la inflación mensual esperada supera ~1,96%. Ese es el número que mueve el slider.
 
+## Autorización
 
+### 1. Autenticación (BFF OAuth 2.1 + PKCE `S256`)
+
+- **Por qué BFF server-side:** El endpoint `https://mcp.invertironline.com/mcp` exige un token `Bearer` incluso para herramientas de datos de mercado (`401` sin sesión). Todo el manejo de credenciales OAuth vive exclusivamente en el servidor Next.js (`src/server/auth/` y `src/server/api/auth-iol.ts`); el navegador nunca accede a `access_token` ni `refresh_token` (prohibido guardarlos en `localStorage` o `sessionStorage`).
+- **Redirect de pantalla completa:** El servidor de IOL envía `X-Frame-Options: DENY` y `Content-Security-Policy: frame-ancestors 'none'`, por lo que el login + 2FA de IOL no puede embeberse en un `iframe` y se resuelve mediante redirect completo.
+- **Discovery y Dynamic Client Registration:** Se consultan `/.well-known/oauth-protected-resource` y `/.well-known/oauth-authorization-server` en `IOL_MCP_URL`. El cliente es público (`token_endpoint_auth_method: "none"`) con PKCE `S256` y obtiene su `client_id` vía Dynamic Client Registration (`POST /register`), con override opcional mediante `IOL_OAUTH_CLIENT_ID`.
+- **Sesión en cookies cifradas + refresh:** La sesión se almacena en cookies `HttpOnly` y `SameSite=Lax` (`Secure` cuando la URL base es HTTPS) cifradas con AES-256-GCM usando `SESSION_SECRET` (con chunking automático si supera el límite por cookie) y se renueva automáticamente con `refresh_token`.
+
+### 2. Autorización y guardrails en `src/server/mcp/policy.ts`
+
+- **Lectura y simulación permitida (con sesión válida de IOL):** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_quote`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`.
+- **Bloqueo duro de datos personales (Regla 6) + default-deny:** `get_balance`, `get_portfolio`, `get_activities` y cualquier herramienta no listada en la allowlist son rechazadas en `assertToolAuthorized` antes de invocar al MCP.
+- **Ejecución con doble candado (Regla 7):** `place_order`, `place_caucion` y `subscribe_fci` requieren un token de confirmación firmado de corta duración emitido por el servidor tras la simulación (`tool`, `ticker`, `amount`, `currency`, `simulationHash`) más la confirmación explícita del usuario.
+
+### 3. Flujo funcional
+
+1. **Conectar:** `GET /api/auth/iol/login` genera `state` + PKCE (`code_verifier` / `code_challenge`), guarda la transacción temporal en `iol_oauth_tx` y redirige a IOL.
+2. **Login + 2FA en IOL:** El usuario se autentica y autoriza la aplicación en IOL.
+3. **Callback:** `GET /api/auth/iol/callback` valida `state` y la transacción, intercambia el `code` en `/token` y guarda la sesión cifrada en `iol_session`.
+4. **Estado y uso del MCP:** `GET /api/auth/iol/status` informa `{ authenticated, configured, expiresAt }` (sin tokens ni datos personales) y renueva el token de forma transparente cuando está próximo a vencer.
+5. **Desconectar:** `POST /api/auth/iol/logout` limpia `iol_session` y `iol_oauth_tx`.
+
+### 4. Variables de entorno (`.env.example`)
+
+- `SESSION_SECRET`: clave secreta para cifrar cookies de sesión y tokens de confirmación (mínimo 16 caracteres, recomendado 32+ bytes hex).
+- `APP_URL`: URL base pública de la aplicación (ej. `http://localhost:3000`).
+- `IOL_MCP_URL`: URL base del servidor MCP de IOL (default `https://mcp.invertironline.com`).
+- `IOL_OAUTH_CLIENT_ID`: opcional; si está vacío, se registra dinámicamente con `POST /register`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

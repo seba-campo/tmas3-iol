@@ -13,14 +13,21 @@ Para respetar la separación definida en `AGENTS.md`:
 src/
 ├── app/
 │   └── api/
+│       ├── auth/
+│       │   └── iol/
+│       │       ├── login/route.ts    → exporta GET → llama a handleIolLogin()
+│       │       ├── callback/route.ts → exporta GET → llama a handleIolCallback()
+│       │       ├── status/route.ts   → exporta GET → llama a handleIolStatus()
+│       │       └── logout/route.ts   → exporta POST → llama a handleIolLogout()
 │       ├── health/
-│       │   └── route.ts        → exporta GET → llama a handleHealth()
+│       │   └── route.ts              → exporta GET → llama a handleHealth()
 │       └── instruments/
-│           └── route.ts        → exporta GET → llama a handleInstruments()
+│           └── route.ts              → exporta GET → llama a handleInstruments()
 └── server/
     └── api/
-        ├── health.ts           → handleHealth()
-        └── instruments.ts      → handleInstruments()
+        ├── auth-iol.ts               → handleIolLogin(), handleIolCallback(), handleIolStatus(), handleIolLogout()
+        ├── health.ts                 → handleHealth()
+        └── instruments.ts            → handleInstruments()
 ```
 
 ---
@@ -54,6 +61,69 @@ src/
   "ok": true,
   "instruments": [],
   "message": "Stub endpoint - sin lógica implementada"
+}
+```
+
+---
+
+## Autorización
+
+La aplicación usa un patrón **BFF (Backend-for-Frontend)** con **OAuth 2.1 + PKCE (`S256`)** contra `https://mcp.invertironline.com` y guardrails por herramienta en `src/server/mcp/policy.ts`.
+
+- **Cookies utilizadas (cifradas con AES-256-GCM usando `SESSION_SECRET`):**
+  - `iol_oauth_tx` (`HttpOnly`, `SameSite=Lax`, `Path=/api/auth/iol`, TTL 10 min): guarda `state`, `codeVerifier`, `clientId` y `redirectUri` durante el handshake OAuth.
+  - `iol_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, TTL 7 días; con chunking automático `iol_session.0..7` si supera 3400 bytes): guarda `{ tokens, clientId, createdAt }`.
+- **Autorización de herramientas MCP (`src/server/mcp/policy.ts`):**
+  - **Lectura / simulación permitida:** `get_yield_curves`, `get_yield_curve`, `get_yield_curve_instruments`, `get_fixed_income_analytics`, `get_caucion_rates`, `get_caucion_rate`, `get_fci_funds`, `get_asset_quote`, `get_price_history`, `simulate_fixed_income_by_amount`, `validate_order`.
+  - **Prohibidas (Regla 6) + default-deny:** `get_balance`, `get_portfolio`, `get_activities` y cualquier herramienta no listada devuelven `403`.
+  - **Ejecución (Regla 7):** `place_order`, `place_caucion`, `subscribe_fci` requieren un token firmado emitido tras la simulación y confirmación explícita del usuario.
+
+### 3. `GET /api/auth/iol/login`
+
+- **Route Handler:** `src/app/api/auth/iol/login/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/auth-iol.ts` (`handleIolLogin`)
+- **Propósito:** inicia el flujo OAuth 2.1 + PKCE (`S256`) contra IOL (discovery `.well-known` + Dynamic Client Registration si no se definió `IOL_OAUTH_CLIENT_ID`).
+- **Respuestas:**
+  - `302 Found` → redirige a `https://mcp.invertironline.com/authorize?...` y setea la cookie `iol_oauth_tx`.
+  - `302 Found` → redirige a `/?auth=config_error` si falta `SESSION_SECRET`, o a `/?auth=error` si falla el discovery/registro.
+
+### 4. `GET /api/auth/iol/callback`
+
+- **Route Handler:** `src/app/api/auth/iol/callback/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/auth-iol.ts` (`handleIolCallback`)
+- **Query params:** `code`, `state` (o `error`, `error_description`).
+- **Propósito:** valida `state` y vigencia de `iol_oauth_tx`, intercambia `code` en `/token` usando `code_verifier`, guarda la sesión cifrada en `iol_session` y limpia `iol_oauth_tx`.
+- **Respuestas:**
+  - `302 Found` → `/?auth=connected` si la autenticación fue exitosa.
+  - `302 Found` → `/?auth=denied` si el usuario canceló (`error=access_denied`).
+  - `302 Found` → `/?auth=error` si el `state`, `code` o intercambio de token es inválido.
+
+### 5. `GET /api/auth/iol/status`
+
+- **Route Handler:** `src/app/api/auth/iol/status/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/auth-iol.ts` (`handleIolStatus`)
+- **Propósito:** devuelve el estado actual de conexión sin exponer tokens ni datos personales (`Cache-Control: no-store`). Si el `access_token` vence en menos de 60s y hay `refresh_token`, intenta renovarlo silenciosamente y actualiza la cookie.
+- **Respuesta `200 OK`:**
+
+```json
+{
+  "authenticated": true,
+  "configured": true,
+  "expiresAt": 1797092053000
+}
+```
+
+### 6. `POST /api/auth/iol/logout`
+
+- **Route Handler:** `src/app/api/auth/iol/logout/route.ts` (`dynamic = "force-dynamic"`)
+- **Implementación:** `src/server/api/auth-iol.ts` (`handleIolLogout`)
+- **Propósito:** cierra la sesión local eliminando `iol_session` (y sus chunks) e `iol_oauth_tx`.
+- **Respuesta `200 OK`:**
+
+```json
+{
+  "ok": true,
+  "authenticated": false
 }
 ```
 
