@@ -3,9 +3,6 @@ import { evaluate, filterInstruments } from "../engine";
 import { fetchAllInstruments } from "../mcp/fetchers";
 import type { EngineInput, RiskProfile } from "../../types/engine";
 
-/** Supuesto de UI (slider) cuando el cliente no manda `expectedMonthlyInflationPct`. */
-export const DEFAULT_MONTHLY_INFLATION_PCT = 3.5;
-
 const PROFILES: readonly RiskProfile[] = ["conservative", "moderate", "aggressive"];
 
 function bad(message: string) {
@@ -14,7 +11,7 @@ function bad(message: string) {
 
 /**
  * POST /api/evaluate
- * Body: { amount, horizonDays, currency: "ARS"|"USD", profile, expectedMonthlyInflationPct? }
+ * Body: { amount, horizonDays, currency: "ARS"|"USD", profile }
  * Responde con el EngineResult. Si ningún instrumento es viable → 422 con la lista de descartados.
  */
 export async function handleEvaluate(request: Request) {
@@ -36,10 +33,6 @@ export async function handleEvaluate(request: Request) {
   if (typeof profile !== "string" || !PROFILES.includes(profile as RiskProfile)) {
     return bad("profile debe ser conservative, moderate o aggressive");
   }
-  const inflation = body.expectedMonthlyInflationPct ?? DEFAULT_MONTHLY_INFLATION_PCT;
-  if (typeof inflation !== "number" || !Number.isFinite(inflation)) {
-    return bad("expectedMonthlyInflationPct debe ser un número");
-  }
 
   let instruments;
   try {
@@ -55,7 +48,6 @@ export async function handleEvaluate(request: Request) {
     horizonDays,
     profile: profile as RiskProfile,
     instruments,
-    assumptions: { expectedMonthlyInflationPct: inflation },
   };
 
   try {

@@ -51,9 +51,6 @@ interface EngineInput {
   horizonDays: number;            // plazo en días
   profile: RiskProfile;           // perfil de riesgo
   instruments: Instrument[];      // datos crudos del MCP
-  assumptions: {
-    expectedMonthlyInflationPct: number;  // slider de inflación (ej: 3.5)
-  };
 }
 
 interface Instrument {

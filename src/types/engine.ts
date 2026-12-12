@@ -8,9 +8,6 @@ export interface EngineInput {
   horizonDays: number;            // plazo en días
   profile: RiskProfile;           // perfil de riesgo
   instruments: Instrument[];      // datos crudos del MCP
-  assumptions: {
-    expectedMonthlyInflationPct: number;  // slider de inflación (ej: 3.5)
-  };
 }
 
 export interface Instrument {
@@ -33,7 +30,7 @@ export interface EngineResult {
   recommended: ScoredInstrument;
   alternatives: ScoredInstrument[];
   discarded: DiscardedInstrument[];
-  inflationBreakeven?: number;    // inflación mensual a la que conviene CER
+  inflationBreakeven?: number;    // % mensual (ej: 1.96) por encima del cual el CER rinde más que la LECAP comparable. Solo informativo
   warnings: string[];
 }
 

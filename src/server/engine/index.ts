@@ -105,26 +105,13 @@ export function evaluate(input: EngineInput): EngineResult {
       warnings.push(`${s.instrument.ticker}: ${w}`);
     }
   }
+  // El break-even es solo informativo: no hay expectativa de inflación del usuario contra qué compararlo.
   if (inflationBreakeven !== undefined) {
-    const inflation = input.assumptions.expectedMonthlyInflationPct;
-    const be = inflationBreakeven.toFixed(2);
-    if (inflation > inflationBreakeven) {
-      warnings.push(
-        `Inflación esperada (${inflation}%) por encima del break-even (${be}%): el bono CER rinde más que la LECAP`,
-      );
-      for (const s of shown) {
-        if (s.instrument.category === "lecap") {
-          warnings.push(`${s.instrument.ticker}: Rendimiento real podría ser negativo con inflación alta`);
-        }
-      }
-    } else {
-      warnings.push(
-        `Inflación esperada (${inflation}%) por debajo del break-even (${be}%): la LECAP rinde más que el bono CER`,
-      );
-    }
-    warnings.push(`Si la inflación mensual supera ${be}%, el bono CER rinde más`);
+    warnings.push(
+      `Si la inflación mensual supera ${inflationBreakeven.toFixed(2)}%, el bono CER rinde más que la LECAP comparable`,
+    );
   }
-  if (inflationBreakeven !== undefined || shown.some((s) => s.instrument.category === "cer")) {
+  if (shown.some((s) => s.instrument.category === "cer")) {
     warnings.push("El CER tiene rezago de 1-2 meses respecto al IPC publicado");
   }
 
@@ -215,7 +202,6 @@ export function calculateReturn(
 
   const { category, daysToMaturity: days } = instrument;
   const h = input.horizonDays;
-  const inflM = input.assumptions.expectedMonthlyInflationPct / 100;
   let returnPct: number;
   let requiresReinvestmentScenario = false;
 
@@ -228,13 +214,11 @@ export function calculateReturn(
   } else {
     // Bonos (lecap / cer / bond_usd). Sin finalAmount (bonos con cupones) se proyecta con TIR constante.
     let growth: number; // 1 + rendimiento (real en CER) hasta el horizonte o hasta el vencimiento
-    let heldDays: number; // días que se tiene el bono (para sumar inflación en CER)
     if (days <= h) {
       growth =
         instrument.finalAmount !== null
           ? instrument.finalAmount / instrument.dirtyPrice
           : Math.pow(1 + instrument.tir, days / 365);
-      heldDays = days;
       requiresReinvestmentScenario = true;
     } else {
       // Vence después: se vende en el horizonte asumiendo TIR constante.
@@ -243,12 +227,12 @@ export function calculateReturn(
           ? instrument.finalAmount / Math.pow(1 + instrument.tir, (days - h) / 365)
           : instrument.dirtyPrice * Math.pow(1 + instrument.tir, h / 365);
       growth = exitPrice / instrument.dirtyPrice;
-      heldDays = h;
       warnings.push("Requiere venta anticipada - riesgo de precio");
       warnings.push("Rendimiento estimado - requiere venta anticipada");
     }
-    // En CER la tir/tem es REAL: se suma la inflación esperada (docs/reglas-motor.md §8, punto 9).
-    if (category === "cer") growth *= Math.pow(1 + inflM, heldDays / 30);
+    // En CER la tir/tem es REAL (sobre inflación) y no hay expectativa de inflación para pasarla a
+    // nominal: el rendimiento queda en términos reales y no es comparable 1 a 1 con una LECAP.
+    if (category === "cer") warnings.push("Rendimiento real: no incluye la inflación (CER)");
     returnPct = growth - 1;
   }
 
