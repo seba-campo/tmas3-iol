@@ -4,10 +4,36 @@
 // Todas las tasas salen en decimal (0.28 = 28%). La caución, que el MCP informa en %, se
 // divide por 100 acá. Nada de datos personales (get_balance / get_portfolio / get_activities).
 
+import type { IolSession } from "../../types/auth";
 import type { Instrument } from "../../types/engine";
-import { callMcpTool, type McpCaller } from "./client";
+import { callMcpTool } from "./client";
 
 type Currency = Instrument["currency"];
+
+/** Llama a una herramienta del MCP y devuelve el payload ya parseado. Se puede inyectar un mock en tests. */
+export type McpCaller = (tool: string, args: Record<string, unknown>) => Promise<unknown>;
+
+interface ToolCallResult {
+  isError?: boolean;
+  structuredContent?: unknown;
+  content?: Array<{ type: string; text?: string }>;
+}
+
+/**
+ * Adapta `callMcpTool` (cliente OAuth de Seba, devuelve el resultado crudo de `tools/call`) a un
+ * McpCaller que devuelve el payload JSON. La sesión refrescada (`updatedSession`) se descarta
+ * acá: la ruta ya renueva el token con `getValidSessionFromRequest` antes de llamar.
+ */
+function sessionCaller(session: IolSession): McpCaller {
+  return async (tool, args) => {
+    const { result } = await callMcpTool<ToolCallResult>(session, tool, args);
+    if (result.isError) throw new Error(`MCP ${tool} devolvió error: ${JSON.stringify(result.content)}`);
+    if (result.structuredContent !== undefined) return result.structuredContent;
+    const text = result.content?.find((c) => c.type === "text")?.text;
+    if (text === undefined) throw new Error(`MCP ${tool}: respuesta sin contenido de texto`);
+    return JSON.parse(text) as unknown;
+  };
+}
 
 export const CAUCION_MIN_AMOUNT_DEFAULT: Record<Currency, number> = { ARS: 100_000, USD: 100 };
 export const FCI_LOOKBACK_DAYS = 30;
@@ -77,7 +103,11 @@ interface CurvePoint {
  * Bonos de las curvas de la moneda pedida. Descarta state !== "fitted" y TIR negativa.
  * `finalAmount` queda en null cuando el MCP no lo informa (bonos con cupones).
  */
-export async function fetchBonds(currency: Currency, call: McpCaller = callMcpTool): Promise<Instrument[]> {
+export async function fetchBonds(
+  session: IolSession,
+  currency: Currency,
+  call: McpCaller = sessionCaller(session),
+): Promise<Instrument[]> {
   const curves = await Promise.all(
     BOND_CURVES[currency].map(async ({ curveId, category }) => {
       const payload = (await call("get_yield_curve", { curve_id: curveId })) as { points?: CurvePoint[] };
@@ -127,7 +157,11 @@ interface CaucionRow {
  * Tasas de caución colocadora a 1-3 días. Si el MCP trae `rate: null` el instrumento igual se
  * emite, con tir/tem NaN, para que el motor lo descarte como INVALID_QUOTE.
  */
-export async function fetchCaucion(currency: Currency, call: McpCaller = callMcpTool): Promise<Instrument[]> {
+export async function fetchCaucion(
+  session: IolSession,
+  currency: Currency,
+  call: McpCaller = sessionCaller(session),
+): Promise<Instrument[]> {
   const rows = unwrapList(await call("get_caucion_rates", { currency })) as CaucionRow[];
   const out: Instrument[] = [];
   for (const r of rows) {
@@ -177,8 +211,9 @@ interface PriceBar {
  * suficiente o con error en la consulta se omiten.
  */
 export async function fetchFCI(
+  session: IolSession,
   currency: Currency,
-  call: McpCaller = callMcpTool,
+  call: McpCaller = sessionCaller(session),
   now: Date = new Date(),
 ): Promise<Instrument[]> {
   const lists = await Promise.all(FCI_TYPES[currency].map((t) => call("get_fci_funds", { fci_type: t })));
@@ -231,11 +266,15 @@ export async function fetchFCI(
 // Todo junto
 // ---------------------------------------------------------------------------
 
-export async function fetchAllInstruments(currency: Currency, call: McpCaller = callMcpTool): Promise<Instrument[]> {
+export async function fetchAllInstruments(
+  session: IolSession,
+  currency: Currency,
+  call: McpCaller = sessionCaller(session),
+): Promise<Instrument[]> {
   const [bonds, caucion, fci] = await Promise.all([
-    fetchBonds(currency, call),
-    fetchCaucion(currency, call),
-    fetchFCI(currency, call),
+    fetchBonds(session, currency, call),
+    fetchCaucion(session, currency, call),
+    fetchFCI(session, currency, call),
   ]);
   return [...bonds, ...caucion, ...fci];
 }
