@@ -12,6 +12,8 @@ export interface AuthFeedback {
 
 export interface UseIolAuthCardParams {
   initialStatus: AuthStatus;
+  status?: AuthStatus;
+  onStatusChange?: (status: AuthStatus) => void;
   authFeedback?: string;
 }
 
@@ -48,14 +50,23 @@ function formatExpiry(expiresAt?: number): string | null {
 
 export function useIolAuthCard({
   initialStatus,
+  status: controlledStatus,
+  onStatusChange,
   authFeedback,
 }: UseIolAuthCardParams) {
-  const [status, setStatus] = useState<AuthStatus>(initialStatus);
+  const [internalStatus, setInternalStatus] =
+    useState<AuthStatus>(initialStatus);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const status = controlledStatus ?? internalStatus;
   const feedback = authFeedback ? FEEDBACK_MESSAGES[authFeedback] : undefined;
   const formattedExpiry = formatExpiry(status.expiresAt);
+
+  function updateStatus(nextStatus: AuthStatus) {
+    setInternalStatus(nextStatus);
+    onStatusChange?.(nextStatus);
+  }
 
   async function handleRefreshStatus() {
     setBusy(true);
@@ -69,7 +80,7 @@ export function useIolAuthCard({
         throw new Error(`HTTP ${res.status}`);
       }
       const nextStatus = (await res.json()) as AuthStatus;
-      setStatus(nextStatus);
+      updateStatus(nextStatus);
     } catch {
       setActionError("No se pudo verificar el estado de la sesión.");
     } finally {
@@ -88,10 +99,10 @@ export function useIolAuthCard({
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      setStatus((prev) => ({
+      updateStatus({
         authenticated: false,
-        configured: prev.configured,
-      }));
+        configured: status.configured,
+      });
     } catch {
       setActionError("No se pudo cerrar la sesión.");
     } finally {

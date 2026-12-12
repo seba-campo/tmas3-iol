@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+:root {
+  --background: #071a33;
+  --foreground: #f1f6ff;
+  --card: #0d2544;
+  --card-foreground: #f1f6ff;
+  --popover: #0d2544;
+  --popover-foreground: #f1f6ff;
+  --primary: #2f7bff;
+  --primary-foreground: #ffffff;
+  --secondary: #16365f;
+  --secondary-foreground: #f1f6ff;
+  --muted: #13304f;
+  --muted-foreground: #8fa6c4;
+  --accent: #22d3c5;
+  --accent-foreground: #04201f;
+  --destructive: #ff6b6b;
+  --border: #1d3f66;
+  --input: #1d3f66;
+  --ring: #2f7bff;
+  --chart-1: #2f7bff;
+  --chart-2: #22d3c5;
+  --chart-3: #7cb6ff;
+  --chart-4: #1b5fa8;
+  --chart-5: #a7f3ec;
+  --radius: 1rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-circumference);
+  }
+}
+
+@keyframes donut-spin-in {
+  from {
+    opacity: 0;
+    transform: rotate(-140deg) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes band-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.reveal-up {
+  animation: reveal-up 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.ring-progress {
+  animation: ring-draw 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: 150ms;
+}
+
+.donut-spin-in {
+  animation: donut-spin-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.bar-grow {
+  animation: bar-grow 800ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--delay, 0ms);
+  transform-origin: left center;
+}
+
+.band-in {
+  animation: band-in 900ms ease-out both;
+  animation-delay: 200ms;
+}
+
+.draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: line-draw 1400ms ease-out both;
+  animation-delay: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

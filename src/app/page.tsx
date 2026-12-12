@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import IolAuthCard from "@/app/components/IolAuthCard";
+import { PortfolioAdvisor } from "@/app/components/PortfolioAdvisor";
 import {
   isAuthConfigured,
   readSessionFromCookies,
@@ -29,50 +29,11 @@ export default async function HomePage({
   };
 
   return (
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        padding: "2rem",
-        maxWidth: "840px",
-        margin: "0 auto",
-        color: "#111827",
-      }}
-    >
-      <h1 style={{ margin: 0, fontSize: "1.75rem" }}>IOL Hackaton T+3</h1>
-      <p style={{ marginTop: "0.5rem", color: "#4b5563" }}>
-        Asesor financiero determinístico con datos de mercado de IOL.
-      </p>
-
-      <IolAuthCard
-        initialStatus={initialStatus}
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+      <PortfolioAdvisor
+        initialAuthStatus={initialStatus}
         authFeedback={params.auth}
       />
-
-      <section style={{ marginTop: "2rem" }}>
-        <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>
-          Endpoints disponibles
-        </h2>
-        <ul style={{ lineHeight: 1.7, fontSize: "0.9rem", color: "#374151" }}>
-          <li>
-            <code>GET /api/health</code>
-          </li>
-          <li>
-            <code>GET /api/instruments</code>
-          </li>
-          <li>
-            <code>GET /api/auth/iol/login</code>
-          </li>
-          <li>
-            <code>GET /api/auth/iol/callback</code>
-          </li>
-          <li>
-            <code>GET /api/auth/iol/status</code>
-          </li>
-          <li>
-            <code>POST /api/auth/iol/logout</code>
-          </li>
-        </ul>
-      </section>
     </main>
   );
 }
