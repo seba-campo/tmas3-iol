@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { PortfolioAdvisor } from "@/app/components/PortfolioAdvisor";
+import { SaasLanding } from "@/app/components/landing/SaasLanding";
 import {
   isAuthConfigured,
   readSessionFromCookies,
@@ -27,6 +28,15 @@ export default async function HomePage({
     configured,
     expiresAt: hasUsableSession ? session.tokens.expiresAt : undefined,
   };
+
+  if (!hasUsableSession) {
+    return (
+      <SaasLanding
+        initialAuthStatus={initialStatus}
+        authFeedback={params.auth}
+      />
+    );
+  }
 
   return (
     <>
